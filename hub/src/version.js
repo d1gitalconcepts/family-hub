@@ -1,6 +1,14 @@
-export const APP_VERSION = '1.15.0';
+export const APP_VERSION = '1.15.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.15.1',
+    date: 'November 2026',
+    notes: [
+      'Admins now see a banner whenever the calendar & weather sync is failing (with the error), or hasn\'t completed in over 20 minutes — not just when the Google token expires',
+      'An event shared between two calendars no longer breaks the whole sync, and the weather keeps updating even if the calendar sync fails',
+    ],
+  },
   {
     version: '1.15.0',
     date: 'October 2026',

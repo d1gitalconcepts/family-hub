@@ -1,6 +1,6 @@
 import { pollAllCalendars, syncMealCalendar } from './calendar.js';
 import { pollWeather } from './weather.js';
-import { sbSelect, sbUpsert, setConfigValue } from './supabase.js';
+import { sbSelect, sbUpsert, setConfigValue, getConfigValue } from './supabase.js';
 import { enrichSportsEvents } from './sports.js';
 import { handleAdminRequest, corsHeaders } from './admin.js';
 
@@ -157,14 +157,23 @@ async function runFullSync(env) {
     console.log('[Worker] Full sync complete.');
   } catch (err) {
     console.error('[Worker] Sync error:', err.stack || err.message);
-    if (err.message?.includes('invalid_grant') || err.message?.includes('Token refresh failed')) {
-      const now = new Date().toISOString();
-      await sbUpsert(env, 'config', [{
-        key: 'sync_error',
-        value: { type: 'token_expired', at: now },
-        updated_at: now,
-      }]).catch(() => {});
-    }
+    // Record every failure (not just token expiry) so the hub can show a
+    // banner — otherwise a broken sync only shows up in worker logs.
+    const msg  = err.message || String(err);
+    const type = msg.includes('invalid_grant') || msg.includes('Token refresh failed')
+      ? 'token_expired' : 'sync_failed';
+    const now  = new Date().toISOString();
+    const prev = await getConfigValue(env, 'sync_error').catch(() => null);
+    await sbUpsert(env, 'config', [{
+      key: 'sync_error',
+      value: {
+        type,
+        message: msg.slice(0, 300),
+        since:   prev?.type === type ? (prev.since || prev.at) : now,
+        at:      now,
+      },
+      updated_at: now,
+    }]).catch(() => {});
   }
 
   // Weather runs independently so a calendar/meal sync failure can't freeze

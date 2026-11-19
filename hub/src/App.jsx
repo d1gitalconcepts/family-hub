@@ -142,6 +142,18 @@ export default function App() {
   }, [profile?.is_admin]);
 
   const scrapeIsStale = profile?.is_admin && lastScrape && (Date.now() - lastScrape.getTime()) > 15 * 60 * 1000;
+  // Worker cron runs every 5 min; 20 min without a completed sync means it's
+  // failing in a way that never reached its error handler (or isn't running).
+  // Re-checked every minute (state only changes when it flips, so no
+  // per-minute re-render of the whole app).
+  const [syncIsStale, setSyncIsStale] = useState(false);
+  useEffect(() => {
+    const check = () => setSyncIsStale(!!(profile?.is_admin && lastSync && (Date.now() - lastSync.getTime()) > 20 * 60 * 1000));
+    check();
+    const id = setInterval(check, 60 * 1000);
+    return () => clearInterval(id);
+  }, [profile?.is_admin, lastSync]);
+  const fmtWhen = (d) => d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
   // Monitor worker sync errors (admin only)
   useEffect(() => {
@@ -400,6 +412,18 @@ export default function App() {
       {syncError?.type === 'token_expired' && (
         <div className="scrape-alert">
           ⚠ Google OAuth token expired — calendar sync is paused. Run <code>node get-token.js</code> in <code>worker/</code>, then <code>npx wrangler secret put GOOGLE_REFRESH_TOKEN</code>.
+        </div>
+      )}
+
+      {syncError && syncError.type !== 'token_expired' && (
+        <div className="scrape-alert">
+          ⚠ Calendar &amp; weather sync failing since {fmtWhen(new Date(syncError.since || syncError.at))}: <code>{syncError.message || 'unknown error'}</code>. Details: <code>npx wrangler tail</code> in <code>worker/</code>.
+        </div>
+      )}
+
+      {!syncError && syncIsStale && (
+        <div className="scrape-alert">
+          ⚠ Calendar &amp; weather sync is overdue — last completed {fmtWhen(lastSync)}. Check the worker with <code>npx wrangler tail</code> in <code>worker/</code>.
         </div>
       )}
 
