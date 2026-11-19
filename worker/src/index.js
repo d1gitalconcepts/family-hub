@@ -147,10 +147,7 @@ async function runFullSync(env) {
     // 2. Poll all calendars → Supabase
     await pollAllCalendars(env);
 
-    // 3. Poll weather station
-    await pollWeather(env);
-
-    // 4. Write last sync timestamp for the hub's sync button
+    // 3. Write last sync timestamp for the hub's sync button
     const now = new Date().toISOString();
     await sbUpsert(env, 'config', [{ key: 'last_calendar_sync', value: now, updated_at: now }]);
 
@@ -168,5 +165,13 @@ async function runFullSync(env) {
         updated_at: now,
       }]).catch(() => {});
     }
+  }
+
+  // Weather runs independently so a calendar/meal sync failure can't freeze
+  // the weather widget (and vice versa).
+  try {
+    await pollWeather(env);
+  } catch (err) {
+    console.error('[Worker] Weather error:', err.stack || err.message);
   }
 }

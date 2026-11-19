@@ -244,7 +244,12 @@ export async function pollAllCalendars(env) {
   const calListRes = await googleGet(env, `${CAL_BASE}/users/me/calendarList`);
 
   const calendars    = calListRes.items || [];
-  const allEvents    = [];
+  // Keyed by google_id (the table's primary key). One Google event can show up
+  // in several calendars (e.g. an invite shared between family members) with
+  // the same id; sending both copies in one upsert makes Postgres reject the
+  // whole batch ("ON CONFLICT DO UPDATE command cannot affect row a second
+  // time"), which kills the entire sync.
+  const eventsById   = new Map();
   const seenIds      = [];
   let   birthdayCount = 0;
 
@@ -263,23 +268,31 @@ export async function pollAllCalendars(env) {
 
         // Intercept birthday events — Google tags them with eventType: 'birthday'
         const isBirthday = ev.eventType === 'birthday';
-        if (isBirthday) birthdayCount++;
+
+        // Duplicate across calendars: keep the first copy unless this one is
+        // from the organizer's own calendar, which is the event's real home.
+        const prior = eventsById.get(ev.id);
+        if (prior && (prior.isOrganizerCal || ev.organizer?.email !== cal.id)) continue;
+        if (isBirthday && !prior) birthdayCount++;
 
         const isAllDay = !!ev.start?.date;
-        allEvents.push({
-          google_id:   ev.id,
-          calendar_id: isBirthday ? BIRTHDAY_CAL_ID   : cal.id,
-          cal_name:    isBirthday ? BIRTHDAY_CAL_NAME  : cal.summary,
-          cal_color:   isBirthday ? BIRTHDAY_CAL_COLOR : (cal.backgroundColor || '#4285f4'),
-          summary:     ev.summary || '(No title)',
-          description: ev.description || null,
-          is_all_day:  isAllDay,
-          start_at:    isAllDay ? null : ev.start?.dateTime,
-          end_at:      isAllDay ? null : ev.end?.dateTime,
-          start_date:  isAllDay ? ev.start?.date  : null,
-          end_date:    isAllDay ? ev.end?.date     : null,
-          location:    ev.location || null,
-          updated_at:  new Date().toISOString(),
+        eventsById.set(ev.id, {
+          isOrganizerCal: ev.organizer?.email === cal.id,
+          row: {
+            google_id:   ev.id,
+            calendar_id: isBirthday ? BIRTHDAY_CAL_ID   : cal.id,
+            cal_name:    isBirthday ? BIRTHDAY_CAL_NAME  : cal.summary,
+            cal_color:   isBirthday ? BIRTHDAY_CAL_COLOR : (cal.backgroundColor || '#4285f4'),
+            summary:     ev.summary || '(No title)',
+            description: ev.description || null,
+            is_all_day:  isAllDay,
+            start_at:    isAllDay ? null : ev.start?.dateTime,
+            end_at:      isAllDay ? null : ev.end?.dateTime,
+            start_date:  isAllDay ? ev.start?.date  : null,
+            end_date:    isAllDay ? ev.end?.date     : null,
+            location:    ev.location || null,
+            updated_at:  new Date().toISOString(),
+          },
         });
       }
     } catch (err) {
@@ -287,6 +300,7 @@ export async function pollAllCalendars(env) {
     }
   }
 
+  const allEvents = [...eventsById.values()].map((e) => e.row);
   if (allEvents.length) {
     await sbUpsert(env, 'calendar_events', allEvents);
     await sbDeleteStaleEvents(env, seenIds);
