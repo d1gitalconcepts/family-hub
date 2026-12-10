@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """One-tap "put the hub on the TV" for phones on the home Wi-Fi.
 
-Runs on the HTPC. Opening http://<htpc-ip>:8765/ in any browser casts the
-hub's TV view with catt, then shows a page with a TV dropdown and Cast / Stop
-buttons. Save that address to your phone's home screen.
+Runs on the HTPC. Opening http://<htpc-ip>:8765/ in any browser shows a page
+with a TV dropdown and Cast / Stop buttons; nothing happens until a button is
+pressed. Save that address to your phone's home screen.
 
-The home-screen link casts to the TV this browser picked last (remembered in
-a cookie), or the first TV in the list. Only TVs named in CATT_DEVICES can be
+The dropdown starts on the TV this browser picked last (remembered in a
+cookie), or the first TV in the list. /cast?device=Deck+TV casts straight
+away, for a per-TV shortcut. Only TVs named in CATT_DEVICES can be
 used; anything else in the request is ignored. Standard library only, so
 nothing to install.
 
@@ -98,8 +99,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        action = {"/": "cast", "/cast": "cast", "/stop": "stop"}.get(url.path)
-        if action is None:
+        action = {"/": None, "/cast": "cast", "/stop": "stop"}.get(url.path, "404")
+        if action == "404":
             self.send_error(404)
             return
 
@@ -108,7 +109,10 @@ class Handler(BaseHTTPRequestHandler):
         requested = parse_qs(url.query).get("device", [None])[0]
         device = requested if requested in DEVICES else (self.remembered_device() or DEVICES[0])
 
-        if not lock.acquire(blocking=False):
+        if action is None:
+            # Just the page: opening it must never turn a TV on.
+            ok, detail, status = True, "", "Pick a TV"
+        elif not lock.acquire(blocking=False):
             ok, detail, status = True, "", "Already working on it…"
         else:
             try:

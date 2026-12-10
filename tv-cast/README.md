@@ -1,10 +1,11 @@
 # One-tap cast to the TV
 
 A tiny web server for the HTPC. Open `http://<htpc-ip>:8765/` on a phone on
-the home Wi-Fi and it casts the hub's TV view (`?tv=1`) to the Chromecast with
-`catt`. The page it shows has a TV dropdown with Cast and Stop buttons. Save the
-address to your phone's home screen for a one-tap shortcut: it casts to the TV
-that phone picked last (the first TV in the list until it picks one).
+the home Wi-Fi for a page with a TV dropdown and Cast / Stop buttons that cast
+the hub's TV view (`?tv=1`) with `catt`. Opening the page does nothing by
+itself; the dropdown starts on the TV that phone picked last. For a shortcut
+that casts straight away, use `http://<htpc-ip>:8765/cast?device=Deck+TV`
+(spaces as `+`, name exactly as in `CATT_DEVICES`).
 
 It only runs `catt` cast/stop for the TVs you list (anything else in a request
 is ignored) and uses only standard-library Python, so there's nothing to
@@ -24,7 +25,8 @@ install beyond `catt` itself.
    HUB_URL=https://your-hub-url CATT_DEVICES="Deck TV, Living Room TV" python3 ~/family-hub/tv-cast/cast_server.py
    ```
    List the TVs separated by commas, each exactly as `catt scan` prints it. Open
-   `http://<htpc-ip>:8765/` on your phone — the hub should appear on the TV.
+   `http://<htpc-ip>:8765/` on your phone and press Cast — the hub should
+   appear on the TV.
    Find the HTPC's IP with `hostname -I`. Stop it with Ctrl+C.
 
 3. **Run it at boot** as a systemd user service:
@@ -40,7 +42,8 @@ install beyond `catt` itself.
    `journalctl --user -u hub-cast -f`.
 
 4. **Phone shortcut:** open `http://<htpc-ip>:8765/` in the phone's browser and
-   use "Add to Home screen". Tapping it casts straight away.
+   use "Add to Home screen". For a one-tap cast to a specific TV, save
+   `http://<htpc-ip>:8765/cast?device=Deck+TV` instead.
 
 ## Notes
 
