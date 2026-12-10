@@ -20,7 +20,7 @@ export default function StatusBar() {
     fetchLastSync();
 
     const channel = supabase
-      .channel('status_notes')
+      .channel(`status_notes_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, fetchLastSync)
       .subscribe();
 
