@@ -2418,20 +2418,10 @@ html, body, #root {
 }
 
 /* ── TV mode (?tv=1, see utils/tvMode.js) ──────────────────── */
-/* The app is laid out at (screen size / --tv-scale) and then scaled by
-   --tv-scale, so it always fills the screen exactly. tvMode.js picks the
-   largest scale at which the whole week fits. Scaling the page as a whole
-   (rather than just the text) also scales the fixed pixel widths of the
-   columns and list, which is what made the week overflow on the TV. */
+/* The app is laid out on a 1280x720 canvas and scaled by --tv-scale to fill
+   the TV exactly, so text takes the same share of the screen on any TV. */
 
 html.tv, html.tv body { overflow: hidden; }
-
-/* Event text a step up from the default sizes; the fit then scales the
-   page as a whole, so this shifts space from headers to event content. */
-html.tv {
-  --card-font:      15px;
-  --card-meta-font: 12px;
-}
 
 html.tv #root {
   width:  calc(100vw / var(--tv-scale, 1));
@@ -2440,18 +2430,11 @@ html.tv #root {
   transform-origin: 0 0;
 }
 
+html.tv { --header-h: 64px; }
+html.tv .app-header h1 { font-size: 1.6rem; }
+
 /* Nothing on a TV is clickable; never show a stray pointer. */
 html.tv, html.tv * { cursor: none !important; }
-
-/* No scrollbars — the fit logic shrinks the page instead. */
-html.tv .sections-body { overflow: hidden; }
-
-/* Break long words at syllables ("pota-toes") instead of mid-letter. */
-html.tv .event-title {
-  word-break: normal;
-  overflow-wrap: break-word;
-  hyphens: auto;
-}
 
 .tv-clock {
   margin-left: auto;
@@ -2463,12 +2446,203 @@ html.tv .event-title {
 }
 
 .tv-clock-time {
-  font-size: 1.6rem;
+  font-size: 1.9rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .tv-clock-date {
-  font-size: 1rem;
+  font-size: 1.1rem;
   color: var(--text-muted);
+}
+
+/* Rotator: every screen stays mounted; only the active one is shown. Text
+   size (Settings → TV) is the .tv-main font-size; everything below is in em. */
+.tv-main {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.tv-screen-wrap { display: none; flex: 1; min-height: 0; }
+.tv-screen-wrap--active { display: flex; animation: tv-fade-in 0.6s ease; }
+
+@keyframes tv-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.tv-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.6em 0.9em 1.6em;
+  gap: 0.6em;
+}
+
+.tv-screen-head {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  flex-shrink: 0;
+}
+
+.tv-screen-title {
+  font-size: 1.5em;
+  font-weight: 600;
+}
+
+.tv-muted { color: var(--text-muted); }
+
+.tv-pills { display: flex; gap: 0.3em; flex-wrap: wrap; }
+
+.tv-pill {
+  font-size: 0.7em;
+  font-weight: 700;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-radius: 999px;
+  padding: 0.15em 0.6em;
+  white-space: nowrap;
+}
+
+.tv-forecast {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.1em;
+}
+
+.tv-forecast-emoji { font-size: 1.3em; }
+.tv-forecast-temps { font-weight: 600; }
+
+.tv-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4em;
+  color: var(--text-muted);
+}
+
+.tv-panels,
+.tv-days {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 0.6em;
+}
+
+.tv-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.5em 0.7em;
+}
+
+.tv-panel-title {
+  font-size: 0.8em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 0.3em;
+  flex-shrink: 0;
+}
+
+.tv-day-head { flex-shrink: 0; margin-bottom: 0.4em; }
+.tv-day-name { font-size: 1.05em; font-weight: 600; }
+
+.tv-day-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4em;
+  font-size: 0.75em;
+  color: var(--text-muted);
+  margin-bottom: 0.2em;
+}
+
+.tv-day-free {
+  font-size: 0.8em;
+  color: var(--text-muted);
+  padding-top: 0.4em;
+}
+
+/* Event list (TvEventList.jsx) */
+.tv-events {
+  list-style: none;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative; /* offsetTop of items is measured against the list */
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.tv-event {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.25em 0.4em;
+  border-left: 0.2em solid var(--cal-color);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--cal-color) 14%, var(--surface));
+}
+
+.tv-event--past { opacity: 0.45; }
+
+.tv-event .event-logo-circle {
+  width: 1.6em;
+  height: 1.6em;
+  font-size: 0.9em;
+}
+
+.tv-event .event-logo-circle--text { font-size: 0.4em !important; }
+
+.tv-event-text { min-width: 0; flex: 1; }
+
+.tv-event-title {
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.tv-event-time {
+  font-size: 0.7em;
+  color: var(--text-muted);
+}
+
+.tv-events--compact { gap: 0.25em; }
+.tv-events--compact .tv-event { font-size: 0.8em; }
+
+.tv-events-more {
+  font-size: 0.75em;
+  color: var(--text-muted);
+  padding-left: 0.4em;
+}
+
+/* Which screen is showing */
+.tv-dots {
+  position: absolute;
+  bottom: 0.35em;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 1.2em;
+  font-size: 0.55em;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.tv-dot--on {
+  color: var(--accent);
+  font-weight: 700;
 }

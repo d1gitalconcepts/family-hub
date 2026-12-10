@@ -1,0 +1,122 @@
+import { useConfig } from '../hooks/useConfig';
+import {
+  TV_SCREENS, TV_TEXT_SIZES, MIN_SECONDS, MAX_SECONDS, resolveTvSettings,
+} from '../utils/tvSettings';
+
+const muted = { fontSize: 'var(--s-sm)', color: 'var(--text-muted)' };
+
+// Settings → TV: which screens the TV rotates through, in what order and for
+// how long, plus text size and how many days "The week ahead" covers.
+// Changes save immediately; an open TV picks them up live.
+export default function TvSettingsTab() {
+  const [stored, setStored] = useConfig('tv_settings');
+  const tv = resolveTvSettings(stored);
+
+  function save(patch) { setStored({ ...tv, ...patch }); }
+  function updateScreen(id, patch) {
+    save({ screens: tv.screens.map((sc) => (sc.id === id ? { ...sc, ...patch } : sc)) });
+  }
+  function moveScreen(index, delta) {
+    const next = [...tv.screens];
+    const [item] = next.splice(index, 1);
+    next.splice(index + delta, 0, item);
+    save({ screens: next });
+  }
+
+  const tvUrl = `${window.location.origin}/?tv=1`;
+  const enabledCount = tv.screens.filter((sc) => sc.enabled).length;
+
+  return (
+    <div className="settings-section">
+
+      <h3 style={{ marginBottom: 6 }}>TV address</h3>
+      <p style={{ ...muted, marginBottom: 8 }}>
+        Open this address on the TV (or cast it) for the display-only view. It rotates through the
+        screens below. Changes here show up on the TV within a few seconds.
+      </p>
+      <code className="tv-settings-url">{tvUrl}</code>
+      <p style={{ ...muted, marginTop: 6, marginBottom: 24 }}>
+        From the Linux server: <code>catt -d "Living Room TV" cast_site "{tvUrl}"</code>
+      </p>
+
+      <h3 style={{ marginBottom: 6 }}>Screens</h3>
+      <p style={{ ...muted, marginBottom: 10 }}>
+        Turn screens on or off, set how long each one stays up, and use the arrows to change the order.
+      </p>
+      <div className="tv-settings-screens">
+        {tv.screens.map((sc, i) => {
+          const def = TV_SCREENS.find((d) => d.id === sc.id);
+          const lastEnabled = sc.enabled && enabledCount === 1;
+          return (
+            <div key={sc.id} className={`tv-settings-screen${sc.enabled ? '' : ' tv-settings-screen--off'}`}>
+              <label className="tv-settings-screen-toggle" title={lastEnabled ? 'At least one screen must stay on' : undefined}>
+                <input
+                  type="checkbox"
+                  checked={sc.enabled}
+                  disabled={lastEnabled}
+                  onChange={(e) => updateScreen(sc.id, { enabled: e.target.checked })}
+                />
+                <span>
+                  <strong>{def.label}</strong>
+                  <span style={{ ...muted, display: 'block' }}>{def.description}</span>
+                </span>
+              </label>
+              <label className="tv-settings-seconds">
+                <input
+                  type="number"
+                  min={MIN_SECONDS}
+                  max={MAX_SECONDS}
+                  value={sc.seconds}
+                  disabled={!sc.enabled}
+                  onChange={(e) => {
+                    const n = Math.round(Number(e.target.value));
+                    if (Number.isFinite(n)) updateScreen(sc.id, { seconds: Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, n)) });
+                  }}
+                />
+                <span style={muted}>sec</span>
+              </label>
+              <div className="tv-settings-order">
+                <button className="btn-icon" disabled={i === 0} onClick={() => moveScreen(i, -1)} title="Move up">▲</button>
+                <button className="btn-icon" disabled={i === tv.screens.length - 1} onClick={() => moveScreen(i, 1)} title="Move down">▼</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p style={{ ...muted, marginTop: 8, marginBottom: 24 }}>
+        With only one screen on, the TV just stays on it.
+      </p>
+
+      <h3 style={{ marginBottom: 6 }}>Text size</h3>
+      <p style={{ ...muted, marginBottom: 10 }}>
+        Text stays this size on every screen. When something doesn't fit, the screen shows
+        "+N more" instead of shrinking the text.
+      </p>
+      <div className="tv-settings-choices" style={{ marginBottom: 24 }}>
+        {TV_TEXT_SIZES.map((t) => (
+          <button
+            key={t.id}
+            className={`tv-settings-choice${tv.textSize === t.id ? ' tv-settings-choice--on' : ''}`}
+            onClick={() => save({ textSize: t.id })}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <h3 style={{ marginBottom: 6 }}>The week ahead</h3>
+      <p style={{ ...muted, marginBottom: 10 }}>How many days to show, starting tomorrow.</p>
+      <div className="tv-settings-choices">
+        {[3, 4, 5, 6, 7].map((n) => (
+          <button
+            key={n}
+            className={`tv-settings-choice${tv.weekDays === n ? ' tv-settings-choice--on' : ''}`}
+            onClick={() => save({ weekDays: n })}
+          >
+            {n} days
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

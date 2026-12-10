@@ -4,6 +4,7 @@ import { useClock } from './hooks/useClock';
 import { isTvMode } from './utils/tvMode';
 import LoginScreen from './components/LoginScreen';
 import WeekView from './components/WeekView';
+import TvRotator from './components/tv/TvRotator';
 import ShoppingList from './components/ShoppingList';
 import AdminSettings from './components/AdminSettings';
 import SchoolSchedule from './components/SchoolSchedule';
@@ -446,10 +447,10 @@ export default function App() {
         </div>
       )}
 
+      {isTvMode ? <TvRotator profile={profile} /> : (
       <div className="app-body">
         <WeekView key={viewKey} profile={profile} />
-        {/* TV mode gives the lists' space to the calendar. */}
-        {!isMobile && !isTvMode && (
+        {!isMobile && (
           <div
             ref={sidebarRef}
             className={`sidebar-wrap${sidebarOpen ? ' sidebar-wrap--open' : ''}`}
@@ -473,6 +474,7 @@ export default function App() {
           </div>
         )}
       </div>
+      )}
 
       {/* Mobile: floating list button */}
       {isMobile && (

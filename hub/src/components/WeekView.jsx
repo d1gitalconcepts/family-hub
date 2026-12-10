@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useClock } from '../hooks/useClock';
-import { isTvMode } from '../utils/tvMode';
 import SectionRow from './SectionRow';
 import { useConfig } from '../hooks/useConfig';
 import { useWeekData } from '../hooks/useWeekData';
@@ -31,9 +30,8 @@ function formatWeekLabel(days) {
 }
 
 function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(() => !isTvMode && window.matchMedia('(max-width: 768px)').matches);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   useEffect(() => {
-    if (isTvMode) return;
     const mq = window.matchMedia('(max-width: 768px)');
     const handler = (e) => setIsMobile(e.matches);
     mq.addEventListener('change', handler);
@@ -250,10 +248,10 @@ export default function WeekView({ profile }) {
           {activeHoliday && <HolidayNavCanvas holiday={activeHoliday} isTest={!!navStyleCfg?.testHoliday} />}
           {/* Wrapper ensures content stacks above the absolute-positioned canvas */}
           <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', flex: 1, gap: '6px' }}>
-            {!isTvMode && <button className="btn-icon" onClick={prevWeek}>‹</button>}
+            <button className="btn-icon" onClick={prevWeek}>‹</button>
             <span>{formatWeekLabel(days)}</span>
-            {!isTvMode && <button className="btn" onClick={goToday}>Today</button>}
-            {!isTvMode && <button className="btn-icon" onClick={nextWeek}>›</button>}
+            <button className="btn" onClick={goToday}>Today</button>
+            <button className="btn-icon" onClick={nextWeek}>›</button>
           </div>
         </div>
       )}

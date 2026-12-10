@@ -1,6 +1,15 @@
-export const APP_VERSION = '1.16.0';
+export const APP_VERSION = '1.17.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.17.0',
+    date: 'December 2026',
+    notes: [
+      'TV mode now rotates through big, single-topic screens instead of squeezing the whole week grid onto the TV: "Today" (everyone\'s events, grouped like the grid) and "The week ahead"',
+      'New Settings → TV tab: turn screens on or off, reorder them, set how long each one shows, pick the text size, and choose how many days "The week ahead" covers',
+      'TV text stays the same size on every TV; when a list doesn\'t fit it ends with "+N more" instead of shrinking',
+    ],
+  },
   {
     version: '1.16.0',
     date: 'December 2026',

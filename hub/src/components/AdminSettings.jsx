@@ -4,6 +4,7 @@ import { HOLIDAYS } from './HolidayNavCanvas';
 import { useTaskLists } from '../hooks/useTaskLists';
 import { useProfiles } from '../hooks/useProfiles';
 import { createProfile, resetPassword, deleteProfile } from '../auth';
+import TvSettingsTab from './TvSettingsTab';
 
 function makeMonogramDataUrl(text, bg = '#1a73e8') {
   const letters = ((text || 'H').slice(0, 4)).toUpperCase();
@@ -493,6 +494,7 @@ export default function AdminSettings({ onClose, theme, onThemeChange, profile, 
     { id: 'weather',      label: 'Weather'     },
     { id: 'places',       label: 'Places'      },
     { id: 'display',      label: 'Display'     },
+    { id: 'tv',           label: 'TV'          },
     // Managing other people's accounts/permissions stays strictly
     // admin-only, even for someone granted can_access_settings.
     ...(profile?.is_admin ? [{ id: 'people', label: 'People' }] : []),
@@ -2154,6 +2156,8 @@ export default function AdminSettings({ onClose, theme, onThemeChange, profile, 
           })()}
 
           {/* ── Display tab ───────────────────────────────────── */}
+          {activeTab === 'tv' && <TvSettingsTab />}
+
           {activeTab === 'display' && (
             <div className="settings-section">
 
