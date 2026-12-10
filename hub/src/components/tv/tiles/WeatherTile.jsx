@@ -1,0 +1,91 @@
+import { useConfig } from '../../../hooks/useConfig';
+import { forecastForDay } from '../../../utils/sectionEvents';
+import { wmo } from '../../../utils/wmo';
+import TvTile from '../TvTile';
+import { addDays } from '../tvData';
+
+function formatHour(hhmm) {
+  const h = parseInt(hhmm.split(':')[0], 10);
+  return `${h % 12 || 12} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+function formatSunTime(iso) {
+  const t = iso?.split('T')[1];
+  if (!t) return null;
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+// The next `count` hourly slots, `step` hours apart, starting at the current
+// hour and running into tomorrow's forecast when today's runs out.
+function upcomingHours(forecast, today, now, count = 6, step = 2) {
+  const slots = [today, addDays(today, 1)].flatMap((d) => {
+    const day = forecastForDay(forecast, d);
+    return (day?.hourly || []).map((h) => ({ ...h, at: new Date(`${day.date}T${h.hour}`) }));
+  });
+  const from = new Date(now); from.setMinutes(0, 0, 0);
+  const out = [];
+  for (const s of slots) {
+    if (s.at < from) continue;
+    if (out.length && (s.at - out[out.length - 1].at) < step * 3600_000) continue;
+    out.push(s);
+    if (out.length === count) break;
+  }
+  return out;
+}
+
+// Detailed weather: current conditions, today's high/low/wind/rain,
+// sunrise/sunset and the next several hours — the forecast popout, TV-sized.
+export default function WeatherTile({ forecast, today, now }) {
+  const [current] = useConfig('weather_current');
+  const day   = forecastForDay(forecast, today);
+  const code  = current?.code ?? day?.code;
+  const cond  = code != null ? wmo(code) : null;
+  const hours = upcomingHours(forecast, today, now);
+
+  if (!current && !day) {
+    return <TvTile title="Weather"><div className="tv-tile-empty">No weather data yet</div></TvTile>;
+  }
+
+  return (
+    <TvTile title="Weather" className="tv-weather">
+      <div className="tv-weather-now">
+        {cond && <span className="tv-weather-emoji">{cond.emoji}</span>}
+        {current?.temp != null && <span className="tv-weather-temp">{Math.round(current.temp)}°</span>}
+        <div className="tv-weather-cond">
+          {cond && <div>{cond.label}</div>}
+          {current?.feelsLike != null && <div className="tv-muted">Feels like {Math.round(current.feelsLike)}°</div>}
+        </div>
+      </div>
+
+      {day && (
+        <div className="tv-weather-stats">
+          <div><span className="tv-stat-label">High</span>{day.high}°</div>
+          <div><span className="tv-stat-label">Low</span>{day.low}°</div>
+          <div><span className="tv-stat-label">Wind</span>{day.wind} mph</div>
+          <div><span className="tv-stat-label">Rain</span>{day.precip}%</div>
+        </div>
+      )}
+
+      {(day?.sunrise || day?.sunset) && (
+        <div className="tv-weather-sun tv-muted">
+          {day.sunrise && <span>🌅 {formatSunTime(day.sunrise)}</span>}
+          {day.sunset && <span>🌇 {formatSunTime(day.sunset)}</span>}
+        </div>
+      )}
+
+      {hours.length > 0 && (
+        <div className="tv-weather-hours">
+          {hours.map((h) => (
+            <div key={h.at.toISOString()} className="tv-weather-hour">
+              <span className="tv-muted">{formatHour(h.hour)}</span>
+              <span className="tv-weather-hour-emoji">{wmo(h.code).emoji}</span>
+              <span className="tv-weather-hour-temp">{Math.round(h.temp)}°</span>
+              <span className="tv-weather-hour-rain">{h.precip > 0 ? `💧${h.precip}%` : '\u00a0'}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </TvTile>
+  );
+}

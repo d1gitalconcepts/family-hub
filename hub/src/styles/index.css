@@ -2480,18 +2480,6 @@ html.tv, html.tv * { cursor: none !important; }
   gap: 0.6em;
 }
 
-.tv-screen-head {
-  display: flex;
-  align-items: center;
-  gap: 0.8em;
-  flex-shrink: 0;
-}
-
-.tv-screen-title {
-  font-size: 1.5em;
-  font-weight: 600;
-}
-
 .tv-muted { color: var(--text-muted); }
 
 .tv-pills { display: flex; gap: 0.3em; flex-wrap: wrap; }
@@ -2506,27 +2494,15 @@ html.tv, html.tv * { cursor: none !important; }
   white-space: nowrap;
 }
 
-.tv-forecast {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  font-size: 1.1em;
-}
-
-.tv-forecast-emoji { font-size: 1.3em; }
-.tv-forecast-temps { font-weight: 600; }
-
-.tv-empty {
+.tv-tiles {
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.4em;
-  color: var(--text-muted);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0.6em;
 }
 
-.tv-panels,
 .tv-days {
   flex: 1;
   min-height: 0;
@@ -2646,3 +2622,250 @@ html.tv, html.tv * { cursor: none !important; }
   color: var(--accent);
   font-weight: 700;
 }
+
+/* Today screen tiles (components/tv/TvTile.jsx, tiles/) */
+.tv-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  flex-shrink: 0;
+  margin-bottom: 0.3em;
+}
+
+.tv-tile-head .tv-panel-title { margin-bottom: 0; }
+.tv-tile-extra { margin-left: auto; }
+.tv-tile-count { font-size: 0.7em; }
+
+.tv-tile-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tv-tile-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+/* Weather tile */
+.tv-weather .tv-tile-body { gap: 0.45em; }
+
+.tv-weather-now {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.tv-weather-emoji { font-size: 2.2em; line-height: 1; }
+
+.tv-weather-temp {
+  font-size: 2.4em;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-weather-cond { font-size: 0.85em; margin-left: 0.3em; }
+
+.tv-weather-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.3em;
+  font-weight: 600;
+}
+
+.tv-weather-stats > div { display: flex; flex-direction: column; }
+
+.tv-stat-label {
+  font-size: 0.55em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.tv-weather-sun {
+  display: flex;
+  gap: 1.2em;
+  font-size: 0.75em;
+}
+
+.tv-weather-hours {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.2em;
+  text-align: center;
+  font-size: 0.75em;
+}
+
+.tv-weather-hour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.2em 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.tv-weather-hour-emoji { font-size: 1.3em; }
+.tv-weather-hour-temp { font-weight: 600; }
+.tv-weather-hour-rain { font-size: 0.8em; color: #4fc3f7; }
+
+/* Dinners tile */
+.tv-dinner-tonight { flex-shrink: 0; margin-bottom: 0.5em; }
+.tv-dinner-label { font-size: 0.65em; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+
+.tv-dinner-tonight-title {
+  font-size: 1.4em;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.tv-dinner-emoji { margin-right: 0.3em; }
+
+.tv-dinner-row {
+  display: flex;
+  gap: 0.6em;
+  align-items: baseline;
+  font-size: 0.85em;
+}
+
+.tv-dinner-day {
+  width: 2.6em;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* Keep list tile */
+.tv-checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.85em;
+}
+
+.tv-checkbox {
+  width: 0.85em;
+  height: 0.85em;
+  flex-shrink: 0;
+  border: 2px solid var(--text-muted);
+  border-radius: 3px;
+}
+
+/* Week ahead: condensed "Next week" / "Later" column */
+.tv-day--later { background: color-mix(in srgb, var(--accent) 6%, var(--bg-secondary)); }
+
+.tv-later { gap: 0.15em; font-size: 0.72em; }
+
+.tv-later-day {
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-top: 0.35em;
+}
+
+.tv-later-day:first-child { margin-top: 0; }
+
+.tv-later-event {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  line-height: 1.25;
+}
+
+.tv-later-dot {
+  width: 0.5em;
+  height: 0.5em;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--cal-color);
+  transform: translateY(-0.05em);
+}
+
+/* ── Settings → TV tab (TvSettingsTab.jsx) ─────────────────── */
+.tv-settings-url {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  font-size: var(--s-base);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.tv-settings-screens { display: flex; flex-direction: column; gap: 6px; }
+
+.tv-settings-screen {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.tv-settings-screen--off { opacity: 0.6; }
+
+.tv-settings-screen-toggle {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.tv-settings-screen-toggle input { margin-top: 3px; }
+
+.tv-settings-seconds {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tv-settings-seconds input {
+  width: 64px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+}
+
+.tv-settings-order { display: flex; flex-direction: column; }
+.tv-settings-order .btn-icon { font-size: 10px; padding: 2px 6px; }
+
+.tv-settings-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.tv-settings-choice {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: var(--s-sm);
+}
+
+.tv-settings-choice--on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  font-weight: 600;
+}
+
+.tv-settings-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tv-settings-tile { display: flex; flex-direction: column; gap: 4px; }

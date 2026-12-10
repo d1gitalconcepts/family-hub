@@ -1,59 +1,49 @@
+import { useConfig } from '../../hooks/useConfig';
 import { useWeekData } from '../../hooks/useWeekData';
-import { forecastForDay } from '../../utils/sectionEvents';
-import { wmo } from '../../utils/wmo';
-import TvEventList from './TvEventList';
-import { startOfDay, calendarsById, sectionsForDay, sectionLabel } from './tvData';
+import { findMealsSection } from '../../utils/tvSettings';
+import { startOfDay, addDays } from './tvData';
+import WeatherTile from './tiles/WeatherTile';
+import DayEventsTile from './tiles/DayEventsTile';
+import DinnersTile from './tiles/DinnersTile';
+import ListTile from './tiles/ListTile';
 
-// Today: one panel per section (person / group, as in the week grid) with
-// that section's events for today. Sections with nothing on are left out.
-export default function TvTodayScreen({ profile, now, fitKey }) {
-  const day  = startOfDay(now);
-  const data = useWeekData(profile, [day]);
-  const panels   = sectionsForDay(data, day);
-  const forecast = forecastForDay(data.forecast, day);
-  const rotation = data.rotationByDay[0] || [];
-  const cals     = calendarsById(data.calendars);
+const DINNER_DAYS = 6;
 
-  // Up to 3 panels across; more wrap to a second row.
-  const cols = Math.min(Math.max(panels.length, 1), 3);
+// Today: a 2x2 grid of tiles chosen in Settings → TV (weather, today,
+// tomorrow, dinners, or a Keep list).
+export default function TvTodayScreen({ profile, now, fitKey, settings }) {
+  const [keepNotesCfg] = useConfig('keep_notes');
+  const today = startOfDay(now);
+  const days  = Array.from({ length: DINNER_DAYS }, (_, i) => addDays(today, i));
+  const data  = useWeekData(profile, days);
+
+  const tiles        = settings.todayTiles;
+  const mealsSection = findMealsSection(data.sections, settings.mealsSectionId);
+  // With a Dinners tile up, meals stay out of the day lists.
+  const excludeIds   = tiles.includes('dinners') && mealsSection ? [mealsSection.id] : [];
+
+  function renderTile(id, i) {
+    const key = `${id}-${i}`;
+    const tileFit = `${fitKey}|${i}`;
+    if (id === 'weather') return <WeatherTile key={key} forecast={data.forecast} today={today} now={now} />;
+    if (id === 'today') {
+      return <DayEventsTile key={key} title="Today" data={data} day={today} dayIndex={0} excludeIds={excludeIds} now={now} fitKey={tileFit} />;
+    }
+    if (id === 'tomorrow') {
+      return <DayEventsTile key={key} title="Tomorrow" data={data} day={days[1]} dayIndex={1} excludeIds={excludeIds} now={now} fitKey={tileFit} />;
+    }
+    if (id === 'dinners') return <DinnersTile key={key} data={data} days={days} mealsSection={mealsSection} fitKey={tileFit} />;
+    if (id.startsWith('list:')) {
+      const noteKey = id.slice(5);
+      const note = (keepNotesCfg || []).find((n) => n.key === noteKey);
+      return <ListTile key={key} noteKey={noteKey} label={note?.label || note?.title || 'List'} fitKey={tileFit} />;
+    }
+    return <div key={key} className="tv-panel" />;
+  }
 
   return (
     <div className="tv-screen">
-      <div className="tv-screen-head">
-        <h2 className="tv-screen-title">Today</h2>
-        {rotation.length > 0 && (
-          <div className="tv-pills">
-            {rotation.map((r) => <span key={r.id} className="tv-pill">{r.label}</span>)}
-          </div>
-        )}
-        {forecast && (
-          <div className="tv-forecast">
-            <span className="tv-forecast-emoji">{wmo(forecast.code).emoji}</span>
-            <span className="tv-forecast-temps">{forecast.high}° <span className="tv-muted">/ {forecast.low}°</span></span>
-            {forecast.precip > 0 && <span className="tv-muted">💧{forecast.precip}%</span>}
-          </div>
-        )}
-      </div>
-
-      {panels.length === 0 ? (
-        <div className="tv-empty">Nothing on the calendar today</div>
-      ) : (
-        <div className="tv-panels" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {panels.map(({ section, events }) => (
-            <section key={section.id} className="tv-panel">
-              <h3 className="tv-panel-title">{sectionLabel(section)}</h3>
-              <TvEventList
-                events={events}
-                calendarsById={cals}
-                iconRules={data.iconRules}
-                iconRulesOverride={data.iconRulesOverride}
-                now={now}
-                fitKey={`${fitKey}|${panels.length}`}
-              />
-            </section>
-          ))}
-        </div>
-      )}
+      <div className="tv-tiles">{tiles.map(renderTile)}</div>
     </div>
   );
 }

@@ -43,7 +43,7 @@ export default function TvRotator({ profile }) {
               profile={profile}
               now={now}
               fitKey={`${active}|${tv.textSize}`}
-              dayCount={tv.weekDays}
+              settings={tv}
             />
           </div>
         );

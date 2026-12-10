@@ -1,6 +1,15 @@
-export const APP_VERSION = '1.17.0';
+export const APP_VERSION = '1.18.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.18.0',
+    date: 'December 2026',
+    notes: [
+      'TV "Today" is now a 2×2 grid of tiles you pick in Settings → TV: detailed weather, today, tomorrow, dinners, or any Keep list',
+      'TV "The week ahead" shows a column per day through Sunday, then a condensed list of next week; on Saturdays it shows the following week day by day',
+      'Settings → TV: choose which row holds meals (meals stay out of the Today/Tomorrow lists while the Dinners tile is up) and the most day columns to show',
+    ],
+  },
   {
     version: '1.17.0',
     date: 'December 2026',

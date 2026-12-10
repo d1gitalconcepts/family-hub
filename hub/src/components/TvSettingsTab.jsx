@@ -1,16 +1,31 @@
 import { useConfig } from '../hooks/useConfig';
 import {
-  TV_SCREENS, TV_TEXT_SIZES, MIN_SECONDS, MAX_SECONDS, resolveTvSettings,
+  TV_SCREENS, TV_TEXT_SIZES, TV_TILES, MIN_SECONDS, MAX_SECONDS, resolveTvSettings, findMealsSection,
 } from '../utils/tvSettings';
 
 const muted = { fontSize: 'var(--s-sm)', color: 'var(--text-muted)' };
+const select = {
+  width: '100%', padding: '8px 10px', borderRadius: 6,
+  border: '1px solid var(--border)', background: 'var(--surface)',
+  color: 'var(--text)', fontSize: 'var(--s-base)', fontFamily: 'var(--font)',
+};
+const TILE_POSITIONS = ['Top left', 'Top right', 'Bottom left', 'Bottom right'];
 
 // Settings → TV: which screens the TV rotates through, in what order and for
-// how long, plus text size and how many days "The week ahead" covers.
+// how long, which tiles the Today screen shows, which row holds meals, text
+// size and how many day columns "The week ahead" gets.
 // Changes save immediately; an open TV picks them up live.
 export default function TvSettingsTab() {
   const [stored, setStored] = useConfig('tv_settings');
+  const [sections]         = useConfig('calendar_sections');
+  const [keepNotes]        = useConfig('keep_notes');
   const tv = resolveTvSettings(stored);
+  const sectionList = sections || [];
+  const guessedMeals = findMealsSection(sectionList, null);
+  const tileOptions = [
+    ...TV_TILES.map((t) => ({ id: t.id, label: t.label })),
+    ...(keepNotes || []).filter((n) => n.visible !== false).map((n) => ({ id: `list:${n.key}`, label: `List: ${n.label || n.title}` })),
+  ];
 
   function save(patch) { setStored({ ...tv, ...patch }); }
   function updateScreen(id, patch) {
@@ -104,16 +119,58 @@ export default function TvSettingsTab() {
         ))}
       </div>
 
+      <h3 style={{ marginBottom: 6 }}>Today screen tiles</h3>
+      <p style={{ ...muted, marginBottom: 10 }}>
+        The Today screen is a 2×2 grid. Pick what goes in each tile.
+      </p>
+      <div className="tv-settings-tiles" style={{ marginBottom: 24 }}>
+        {TILE_POSITIONS.map((pos, i) => (
+          <label key={pos} className="tv-settings-tile">
+            <span style={muted}>{pos}</span>
+            <select
+              style={select}
+              value={tv.todayTiles[i]}
+              onChange={(e) => save({ todayTiles: tv.todayTiles.map((t, j) => (j === i ? e.target.value : t)) })}
+            >
+              {tileOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              {!tileOptions.some((o) => o.id === tv.todayTiles[i]) && (
+                <option value={tv.todayTiles[i]}>(removed list)</option>
+              )}
+            </select>
+          </label>
+        ))}
+      </div>
+
+      <h3 style={{ marginBottom: 6 }}>Meals row</h3>
+      <p style={{ ...muted, marginBottom: 10 }}>
+        Which row of the week grid holds dinners. The Dinners tile reads from it, and while that tile
+        is up, meals are left out of the Today and Tomorrow lists.
+      </p>
+      <select
+        style={{ ...select, marginBottom: 24 }}
+        value={tv.mealsSectionId || ''}
+        onChange={(e) => save({ mealsSectionId: e.target.value || null })}
+      >
+        <option value="">
+          {guessedMeals ? `Automatic (${guessedMeals.name})` : 'Automatic (no row looks like meals — pick one)'}
+        </option>
+        {sectionList.map((sec) => <option key={sec.id} value={sec.id}>{sec.name || '(unnamed row)'}</option>)}
+      </select>
+
       <h3 style={{ marginBottom: 6 }}>The week ahead</h3>
-      <p style={{ ...muted, marginBottom: 10 }}>How many days to show, starting tomorrow.</p>
+      <p style={{ ...muted, marginBottom: 10 }}>
+        Each day from tomorrow through Sunday gets a column, then a condensed list covers the next week.
+        On Saturdays the columns run through the following week instead. Days past the limit below
+        move into the condensed list.
+      </p>
       <div className="tv-settings-choices">
         {[3, 4, 5, 6, 7].map((n) => (
           <button
             key={n}
-            className={`tv-settings-choice${tv.weekDays === n ? ' tv-settings-choice--on' : ''}`}
-            onClick={() => save({ weekDays: n })}
+            className={`tv-settings-choice${tv.maxDayColumns === n ? ' tv-settings-choice--on' : ''}`}
+            onClick={() => save({ maxDayColumns: n })}
           >
-            {n} days
+            Up to {n} days
           </button>
         ))}
       </div>
