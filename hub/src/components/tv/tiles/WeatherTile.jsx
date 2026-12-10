@@ -3,6 +3,7 @@ import { forecastForDay } from '../../../utils/sectionEvents';
 import { wmo } from '../../../utils/wmo';
 import TvTile from '../TvTile';
 import { addDays } from '../tvData';
+import TvHourlyChart from './TvHourlyChart';
 
 function formatHour(hhmm) {
   const h = parseInt(hhmm.split(':')[0], 10);
@@ -34,9 +35,45 @@ function upcomingHours(forecast, today, now, count = 6, step = 2) {
   return out;
 }
 
-// Detailed weather: current conditions, today's high/low/wind/rain,
-// sunrise/sunset and the next several hours — the forecast popout, TV-sized.
-export default function WeatherTile({ forecast, today, now }) {
+function todayStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Chart style: the forecast popout, TV-sized — condition and current temp,
+// high/low/wind/precip, sunrise/sunset, then the hourly chart.
+function WeatherChartTile({ current, day, now }) {
+  const cond = wmo(day.code);
+  return (
+    <TvTile
+      title="Weather"
+      className="tv-weather tv-weather--chart"
+      extra={(
+        <span className="tv-weather-head">
+          {cond.emoji} {cond.label}
+          {current?.temp != null && <strong> · {Math.round(current.temp)}° now</strong>}
+        </span>
+      )}
+    >
+      <div className="tv-weather-stats">
+        <div><span className="tv-stat-label">High</span>{day.high}°</div>
+        <div><span className="tv-stat-label">Low</span>{day.low}°</div>
+        <div><span className="tv-stat-label">Wind</span>{day.wind} mph</div>
+        <div><span className="tv-stat-label">Precip</span>{day.precip}%</div>
+      </div>
+      {(day.sunrise || day.sunset) && (
+        <div className="tv-weather-sun tv-muted">
+          {day.sunrise && <span>🌅 {formatSunTime(day.sunrise)}</span>}
+          {day.sunset && <span>🌇 {formatSunTime(day.sunset)}</span>}
+        </div>
+      )}
+      <TvHourlyChart hourly={day.hourly} isToday={day.date === todayStr(now)} now={now} />
+    </TvTile>
+  );
+}
+
+// Today's weather, in the style picked in Settings → TV: 'chart' (like the
+// forecast popout) or 'summary' (big current temp and the next few hours).
+export default function WeatherTile({ forecast, today, now, style = 'chart' }) {
   const [current] = useConfig('weather_current');
   const day   = forecastForDay(forecast, today);
   const code  = current?.code ?? day?.code;
@@ -46,6 +83,7 @@ export default function WeatherTile({ forecast, today, now }) {
   if (!current && !day) {
     return <TvTile title="Weather"><div className="tv-tile-empty">No weather data yet</div></TvTile>;
   }
+  if (style === 'chart' && day) return <WeatherChartTile current={current} day={day} now={now} />;
 
   return (
     <TvTile title="Weather" className="tv-weather">

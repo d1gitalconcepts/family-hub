@@ -1,6 +1,15 @@
-export const APP_VERSION = '1.18.0';
+export const APP_VERSION = '1.18.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.18.1',
+    date: 'December 2026',
+    notes: [
+      'TV: the Dinners tile is gone — the day\'s dinner is now pinned to the top of the Today and Tomorrow tiles',
+      'TV: the Weather tile can look like the forecast popout (high/low, wind, precip, sunrise/sunset and the hourly chart) — pick Chart or Summary in Settings → TV',
+      'TV: new Forecast tile with the next several days and a low–high temperature bar for each',
+    ],
+  },
   {
     version: '1.18.0',
     date: 'December 2026',

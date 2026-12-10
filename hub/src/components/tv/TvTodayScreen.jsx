@@ -3,36 +3,41 @@ import { useWeekData } from '../../hooks/useWeekData';
 import { findMealsSection } from '../../utils/tvSettings';
 import { startOfDay, addDays } from './tvData';
 import WeatherTile from './tiles/WeatherTile';
+import ForecastTile from './tiles/ForecastTile';
 import DayEventsTile from './tiles/DayEventsTile';
-import DinnersTile from './tiles/DinnersTile';
 import ListTile from './tiles/ListTile';
 
-const DINNER_DAYS = 6;
-
-// Today: a 2x2 grid of tiles chosen in Settings → TV (weather, today,
-// tomorrow, dinners, or a Keep list).
+// Today: a 2x2 grid of tiles chosen in Settings → TV (weather, forecast,
+// today, tomorrow, or a Keep list).
 export default function TvTodayScreen({ profile, now, fitKey, settings }) {
   const [keepNotesCfg] = useConfig('keep_notes');
   const today = startOfDay(now);
-  const days  = Array.from({ length: DINNER_DAYS }, (_, i) => addDays(today, i));
+  const days  = [today, addDays(today, 1)];
   const data  = useWeekData(profile, days);
-
-  const tiles        = settings.todayTiles;
   const mealsSection = findMealsSection(data.sections, settings.mealsSectionId);
-  // With a Dinners tile up, meals stay out of the day lists.
-  const excludeIds   = tiles.includes('dinners') && mealsSection ? [mealsSection.id] : [];
 
   function renderTile(id, i) {
     const key = `${id}-${i}`;
     const tileFit = `${fitKey}|${i}`;
-    if (id === 'weather') return <WeatherTile key={key} forecast={data.forecast} today={today} now={now} />;
-    if (id === 'today') {
-      return <DayEventsTile key={key} title="Today" data={data} day={today} dayIndex={0} excludeIds={excludeIds} now={now} fitKey={tileFit} />;
+    if (id === 'weather') {
+      return <WeatherTile key={key} forecast={data.forecast} today={today} now={now} style={settings.weatherStyle} />;
     }
-    if (id === 'tomorrow') {
-      return <DayEventsTile key={key} title="Tomorrow" data={data} day={days[1]} dayIndex={1} excludeIds={excludeIds} now={now} fitKey={tileFit} />;
+    if (id === 'forecast') return <ForecastTile key={key} forecast={data.forecast} today={today} fitKey={tileFit} />;
+    if (id === 'today' || id === 'tomorrow') {
+      const idx = id === 'today' ? 0 : 1;
+      return (
+        <DayEventsTile
+          key={key}
+          title={id === 'today' ? 'Today' : 'Tomorrow'}
+          data={data}
+          day={days[idx]}
+          dayIndex={idx}
+          mealsSection={mealsSection}
+          now={now}
+          fitKey={tileFit}
+        />
+      );
     }
-    if (id === 'dinners') return <DinnersTile key={key} data={data} days={days} mealsSection={mealsSection} fitKey={tileFit} />;
     if (id.startsWith('list:')) {
       const noteKey = id.slice(5);
       const note = (keepNotesCfg || []).find((n) => n.key === noteKey);
@@ -43,7 +48,7 @@ export default function TvTodayScreen({ profile, now, fitKey, settings }) {
 
   return (
     <div className="tv-screen">
-      <div className="tv-tiles">{tiles.map(renderTile)}</div>
+      <div className="tv-tiles">{settings.todayTiles.map(renderTile)}</div>
     </div>
   );
 }

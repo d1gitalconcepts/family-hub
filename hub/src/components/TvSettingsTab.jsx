@@ -1,6 +1,6 @@
 import { useConfig } from '../hooks/useConfig';
 import {
-  TV_SCREENS, TV_TEXT_SIZES, TV_TILES, MIN_SECONDS, MAX_SECONDS, resolveTvSettings, findMealsSection,
+  TV_SCREENS, TV_TEXT_SIZES, TV_TILES, TV_WEATHER_STYLES, MIN_SECONDS, MAX_SECONDS, resolveTvSettings, findMealsSection,
 } from '../utils/tvSettings';
 
 const muted = { fontSize: 'var(--s-sm)', color: 'var(--text-muted)' };
@@ -141,10 +141,26 @@ export default function TvSettingsTab() {
         ))}
       </div>
 
+      <h3 style={{ marginBottom: 6 }}>Weather style</h3>
+      <div className="tv-settings-choices" style={{ marginBottom: 6 }}>
+        {TV_WEATHER_STYLES.map((w) => (
+          <button
+            key={w.id}
+            className={`tv-settings-choice${tv.weatherStyle === w.id ? ' tv-settings-choice--on' : ''}`}
+            onClick={() => save({ weatherStyle: w.id })}
+          >
+            {w.label}
+          </button>
+        ))}
+      </div>
+      <p style={{ ...muted, marginBottom: 24 }}>
+        {TV_WEATHER_STYLES.find((w) => w.id === tv.weatherStyle)?.description}
+      </p>
+
       <h3 style={{ marginBottom: 6 }}>Meals row</h3>
       <p style={{ ...muted, marginBottom: 10 }}>
-        Which row of the week grid holds dinners. The Dinners tile reads from it, and while that tile
-        is up, meals are left out of the Today and Tomorrow lists.
+        Which row of the week grid holds dinners. That day's dinner is pinned to the top of the Today
+        and Tomorrow tiles.
       </p>
       <select
         style={{ ...select, marginBottom: 24 }}

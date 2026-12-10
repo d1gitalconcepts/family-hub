@@ -5,7 +5,7 @@
 // Every screen the TV can rotate through, in default order. Adding a screen:
 // add it here and in TvRotator's SCREENS map.
 export const TV_SCREENS = [
-  { id: 'today', label: 'Today',          description: 'Four tiles you choose below — weather, today, dinners and more', seconds: 30 },
+  { id: 'today', label: 'Today',          description: 'Four tiles you choose below — weather, today, forecast and more', seconds: 30 },
   { id: 'week',  label: 'The week ahead', description: 'Each day through Sunday, then a short list of what\'s later',      seconds: 20 },
 ];
 
@@ -17,10 +17,15 @@ export const TV_TEXT_SIZES = [
 
 // Tiles for the Today screen. Keep lists are offered as `list:<note key>`.
 export const TV_TILES = [
-  { id: 'weather',  label: 'Weather',  description: 'Now, today\'s high/low, sunrise/sunset and the next few hours' },
-  { id: 'today',    label: 'Today',    description: "Everyone's events today" },
-  { id: 'tomorrow', label: 'Tomorrow', description: "Everyone's events tomorrow" },
-  { id: 'dinners',  label: 'Dinners',  description: 'Tonight\'s dinner, then the next few nights' },
+  { id: 'weather',  label: 'Weather',  description: "Today's weather — chart or summary, see Weather style" },
+  { id: 'forecast', label: 'Forecast', description: 'The next several days' },
+  { id: 'today',    label: 'Today',    description: "Tonight's dinner, then everyone's events today" },
+  { id: 'tomorrow', label: 'Tomorrow', description: "Tomorrow's dinner, then everyone's events" },
+];
+
+export const TV_WEATHER_STYLES = [
+  { id: 'chart',   label: 'Chart',   description: 'High/low, wind, rain, sunrise/sunset and an hourly chart (like the forecast popout)' },
+  { id: 'summary', label: 'Summary', description: 'Big current temperature and the next few hours' },
 ];
 
 export const TV_DEFAULTS = {
@@ -28,8 +33,10 @@ export const TV_DEFAULTS = {
   // Most single-day columns on "The week ahead"; days past this go into the
   // condensed "Later" column.
   maxDayColumns: 7,
-  todayTiles: ['weather', 'today', 'dinners', 'tomorrow'],
-  // Calendar section holding meals. null = guess from section names.
+  todayTiles: ['weather', 'today', 'forecast', 'tomorrow'],
+  weatherStyle: 'chart',
+  // Calendar section holding meals; its event is pinned to the top of the
+  // Today/Tomorrow tiles. null = guess from section names.
   mealsSectionId: null,
 };
 
@@ -48,7 +55,13 @@ export function resolveTvSettings(stored) {
     ...saved.map((sc) => ({ enabled: true, seconds: known.get(sc.id).seconds, ...sc })),
     ...TV_SCREENS.filter((d) => !savedIds.has(d.id)).map((d) => ({ id: d.id, enabled: true, seconds: d.seconds })),
   ];
-  const tiles = Array.isArray(s.todayTiles) && s.todayTiles.length === 4 ? s.todayTiles : TV_DEFAULTS.todayTiles;
+  // Tiles that no longer exist (e.g. the old Dinners tile) fall back to the
+  // default for that position.
+  const tileIds = new Set(TV_TILES.map((t) => t.id));
+  const tiles = TV_DEFAULTS.todayTiles.map((def, i) => {
+    const t = Array.isArray(s.todayTiles) ? s.todayTiles[i] : null;
+    return t && (tileIds.has(t) || t.startsWith('list:')) ? t : def;
+  });
   return {
     ...TV_DEFAULTS,
     ...s,
