@@ -2,15 +2,19 @@
 """One-tap "put the hub on the TV" for phones on the home Wi-Fi.
 
 Runs on the HTPC. Opening http://<htpc-ip>:8765/ in any browser casts the
-hub's TV view to the Chromecast with catt, then shows a page with buttons to
-cast again or stop. Save that address to your phone's home screen.
+hub's TV view with catt, then shows a page with a TV dropdown and Cast / Stop
+buttons. Save that address to your phone's home screen.
 
-It only ever runs the two fixed catt commands below; nothing from the request
-is passed to them. Standard library only, so nothing to install.
+The home-screen link casts to the TV this browser picked last (remembered in
+a cookie), or the first TV in the list. Only TVs named in CATT_DEVICES can be
+used; anything else in the request is ignored. Standard library only, so
+nothing to install.
 
 Settings come from environment variables (see tv-cast/README.md):
-  HUB_URL       hub address, e.g. https://hub.example.com  (required)
-  CATT_DEVICE   Chromecast name as `catt scan` shows it   (required)
+  HUB_URL       hub address, e.g. https://hub.example.com           (required)
+  CATT_DEVICES  comma-separated Chromecast names as `catt scan` shows
+                them, e.g. "Deck TV, Living Room TV"                (required;
+                CATT_DEVICE with a single name also works)
   CATT_PATH     path to catt (default ~/.local/bin/catt)
   PORT          port to listen on (default 8765)
 """
@@ -20,23 +24,29 @@ import os
 import subprocess
 import sys
 import threading
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 # Accept the address with or without "?tv=1" (or a trailing slash); the TV
 # view's query is added below.
 HUB_URL = os.environ.get("HUB_URL", "").split("?")[0].rstrip("/")
-DEVICE = os.environ.get("CATT_DEVICE", "")
+DEVICES = [d.strip() for d in os.environ.get("CATT_DEVICES", os.environ.get("CATT_DEVICE", "")).split(",") if d.strip()]
 CATT = os.path.expanduser(os.environ.get("CATT_PATH", "~/.local/bin/catt"))
 PORT = int(os.environ.get("PORT", "8765"))
 
-if not HUB_URL or not DEVICE:
-    sys.exit("Set HUB_URL and CATT_DEVICE (see tv-cast/README.md).")
+if not HUB_URL or not DEVICES:
+    sys.exit("Set HUB_URL and CATT_DEVICES (see tv-cast/README.md).")
 
 TV_URL = f"{HUB_URL}/?tv=1"
-COMMANDS = {
-    "/cast": [CATT, "-d", DEVICE, "cast_site", TV_URL],
-    "/stop": [CATT, "-d", DEVICE, "stop"],
-}
+COOKIE = "tv_device"
+
+
+def command(action, device):
+    if action == "cast":
+        return [CATT, "-d", device, "cast_site", TV_URL]
+    return [CATT, "-d", device, "stop"]
+
 
 # One catt at a time: a double tap shouldn't start two casts.
 lock = threading.Lock()
@@ -60,49 +70,69 @@ PAGE = """<!doctype html>
   body {{ font-family: system-ui, sans-serif; margin: 0; min-height: 100vh;
          display: flex; flex-direction: column; align-items: center; justify-content: center;
          gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; }}
+  form {{ display: flex; flex-direction: column; gap: 14px; width: min(320px, 100%); }}
   .status {{ font-size: 1.4rem; }}
   .detail {{ font-size: 0.85rem; opacity: 0.7; max-width: 30em; overflow-wrap: anywhere; }}
-  a {{ display: block; width: min(320px, 100%); padding: 18px; border-radius: 14px;
-       font-size: 1.2rem; font-weight: 600; text-decoration: none; color: #fff; background: #1a73e8; }}
-  a.stop {{ background: #5f6368; }}
+  select, button {{ font: inherit; font-size: 1.15rem; padding: 16px; border-radius: 14px; }}
+  select {{ border: 1px solid #888; background: transparent; }}
+  button {{ border: 0; font-weight: 600; color: #fff; background: #1a73e8; cursor: pointer; }}
+  button.stop {{ background: #5f6368; }}
 </style>
 </head><body>
   <div class="status">{status}</div>
   {detail}
-  <a href="/cast">📺 Cast hub to TV</a>
-  <a class="stop" href="/stop">Stop casting</a>
+  <form method="get" action="/cast">
+    <select name="device" aria-label="TV">{options}</select>
+    <button type="submit">📺 Cast hub to TV</button>
+    <button type="submit" class="stop" formaction="/stop">Stop casting</button>
+  </form>
 </body></html>
 """
 
 
 class Handler(BaseHTTPRequestHandler):
+    def remembered_device(self):
+        cookie = SimpleCookie(self.headers.get("Cookie", ""))
+        name = unquote(cookie[COOKIE].value) if COOKIE in cookie else None
+        return name if name in DEVICES else None
+
     def do_GET(self):
-        path = self.path.split("?")[0]
-        if path == "/":
-            path = "/cast"  # the home-screen link casts straight away
-        if path not in COMMANDS:
+        url = urlsplit(self.path)
+        action = {"/": "cast", "/cast": "cast", "/stop": "stop"}.get(url.path)
+        if action is None:
             self.send_error(404)
             return
+
+        # Requested TV if it's on the list, else this browser's last pick,
+        # else the first TV.
+        requested = parse_qs(url.query).get("device", [None])[0]
+        device = requested if requested in DEVICES else (self.remembered_device() or DEVICES[0])
 
         if not lock.acquire(blocking=False):
             ok, detail, status = True, "", "Already working on it…"
         else:
             try:
-                ok, detail = run(COMMANDS[path])
+                ok, detail = run(command(action, device))
             finally:
                 lock.release()
-            if path == "/cast":
-                status = "✅ The hub is on the TV" if ok else "⚠️ Couldn't cast"
+            if action == "cast":
+                status = f"✅ The hub is on {html.escape(device)}" if ok else f"⚠️ Couldn't cast to {html.escape(device)}"
             else:
-                status = "⏹ Stopped" if ok else "⚠️ Couldn't stop"
+                status = f"⏹ Stopped {html.escape(device)}" if ok else f"⚠️ Couldn't stop {html.escape(device)}"
 
+        options = "".join(
+            f'<option value="{html.escape(d)}"{" selected" if d == device else ""}>{html.escape(d)}</option>'
+            for d in DEVICES
+        )
         body = PAGE.format(
             status=status,
             detail=f'<div class="detail">{html.escape(detail)}</div>' if detail and not ok else "",
+            options=options,
         ).encode()
         self.send_response(200 if ok else 500)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Set-Cookie", f"{COOKIE}={quote(device)}; Max-Age=31536000; Path=/; SameSite=Lax")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -112,5 +142,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Casting {TV_URL} to '{DEVICE}' — open http://<this machine's IP>:{PORT}/", flush=True)
+    print(f"Casting {TV_URL} to {', '.join(DEVICES)} — open http://<this machine's IP>:{PORT}/", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

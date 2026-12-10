@@ -2,11 +2,13 @@
 
 A tiny web server for the HTPC. Open `http://<htpc-ip>:8765/` on a phone on
 the home Wi-Fi and it casts the hub's TV view (`?tv=1`) to the Chromecast with
-`catt`. The page it shows has buttons to cast again or stop. Save the address
-to your phone's home screen for a one-tap shortcut.
+`catt`. The page it shows has a TV dropdown with Cast and Stop buttons. Save the
+address to your phone's home screen for a one-tap shortcut: it casts to the TV
+that phone picked last (the first TV in the list until it picks one).
 
-It only runs two fixed `catt` commands (cast and stop) and only standard-library
-Python, so there's nothing to install beyond `catt` itself.
+It only runs `catt` cast/stop for the TVs you list (anything else in a request
+is ignored) and uses only standard-library Python, so there's nothing to
+install beyond `catt` itself.
 
 ## Setup (on the HTPC)
 
@@ -19,9 +21,9 @@ Python, so there's nothing to install beyond `catt` itself.
 
 2. **Try it by hand first:**
    ```bash
-   HUB_URL=https://your-hub-url CATT_DEVICE="Living Room TV" python3 ~/family-hub/tv-cast/cast_server.py
+   HUB_URL=https://your-hub-url CATT_DEVICES="Deck TV, Living Room TV" python3 ~/family-hub/tv-cast/cast_server.py
    ```
-   Use the device name exactly as `catt scan` prints it. Open
+   List the TVs separated by commas, each exactly as `catt scan` prints it. Open
    `http://<htpc-ip>:8765/` on your phone — the hub should appear on the TV.
    Find the HTPC's IP with `hostname -I`. Stop it with Ctrl+C.
 
@@ -29,7 +31,7 @@ Python, so there's nothing to install beyond `catt` itself.
    ```bash
    mkdir -p ~/.config/systemd/user
    cp ~/family-hub/tv-cast/hub-cast.service ~/.config/systemd/user/
-   nano ~/.config/systemd/user/hub-cast.service   # set HUB_URL and CATT_DEVICE
+   nano ~/.config/systemd/user/hub-cast.service   # set HUB_URL and CATT_DEVICES
    systemctl --user daemon-reload
    systemctl --user enable --now hub-cast
    sudo loginctl enable-linger "$USER"            # keep it running without a login
@@ -48,5 +50,7 @@ Python, so there's nothing to install beyond `catt` itself.
   (adjust to your network's range).
 - Optional settings: `CATT_PATH` (default `~/.local/bin/catt`) and `PORT`
   (default `8765`) — add more `Environment=` lines to the service.
+- To add or remove a TV, edit `CATT_DEVICES` in the service file, then
+  `systemctl --user daemon-reload && systemctl --user restart hub-cast`.
 - After `git pull` brings changes to `cast_server.py`, restart it with
   `systemctl --user restart hub-cast`.

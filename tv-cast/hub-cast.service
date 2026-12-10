@@ -6,7 +6,9 @@ After=network-online.target
 [Service]
 # Edit these two lines:
 Environment=HUB_URL=https://your-hub-url
-Environment=CATT_DEVICE=Living Room TV
+# TVs for the dropdown, comma-separated, as `catt scan` shows them. The first
+# is the default until a phone picks another.
+Environment=CATT_DEVICES=Deck TV, Living Room TV
 ExecStart=/usr/bin/python3 %h/family-hub/tv-cast/cast_server.py
 Restart=on-failure
 RestartSec=5
