@@ -22,7 +22,9 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-HUB_URL = os.environ.get("HUB_URL", "").rstrip("/")
+# Accept the address with or without "?tv=1" (or a trailing slash); the TV
+# view's query is added below.
+HUB_URL = os.environ.get("HUB_URL", "").split("?")[0].rstrip("/")
 DEVICE = os.environ.get("CATT_DEVICE", "")
 CATT = os.path.expanduser(os.environ.get("CATT_PATH", "~/.local/bin/catt"))
 PORT = int(os.environ.get("PORT", "8765"))
