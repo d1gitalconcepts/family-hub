@@ -1,0 +1,15 @@
+# systemd user service for the one-tap cast server. See tv-cast/README.md.
+[Unit]
+Description=Family Hub one-tap TV cast server
+After=network-online.target
+
+[Service]
+# Edit these two lines:
+Environment=HUB_URL=https://your-hub-url
+Environment=CATT_DEVICE=Living Room TV
+ExecStart=/usr/bin/python3 %h/family-hub/tv-cast/cast_server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
