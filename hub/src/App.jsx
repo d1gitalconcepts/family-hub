@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useResyncTick } from './hooks/useResync';
+import { useClock } from './hooks/useClock';
+import { isTvMode } from './utils/tvMode';
 import LoginScreen from './components/LoginScreen';
 import WeekView from './components/WeekView';
 import ShoppingList from './components/ShoppingList';
@@ -21,9 +23,21 @@ function makeMonogramDataUrl(text, bg = '#1a73e8') {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
+function TvClock() {
+  const now = useClock();
+  return (
+    <div className="tv-clock">
+      <span className="tv-clock-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+      <span className="tv-clock-date">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+    </div>
+  );
+}
+
 function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
+  // TV mode always uses the full week layout, whatever size the TV reports.
+  const [isMobile, setIsMobile] = useState(() => !isTvMode && window.matchMedia('(max-width: 768px)').matches);
   useEffect(() => {
+    if (isTvMode) return;
     const mq = window.matchMedia('(max-width: 768px)');
     const handler = (e) => setIsMobile(e.matches);
     mq.addEventListener('change', handler);
@@ -235,6 +249,7 @@ export default function App() {
   }, [accentColorCfg]);
 
   useEffect(() => {
+    if (isTvMode) return; // TV mode sizes text from --tv-scale instead (index.css)
     const SIZES = {
       compact:  { app: '12px', card: '11px', meta: '10px' },
       default:  { app: '14px', card: '13px', meta: '11px' },
@@ -300,7 +315,8 @@ export default function App() {
         </h1>
         <WeatherWidget position="in-header" />
         {/* Desktop: persistent sync chip + gear icon */}
-        {!isMobile && canSync && (
+        {isTvMode && <TvClock />}
+        {!isTvMode && !isMobile && canSync && (
           <div className="header-desktop-actions">
             <button
               className={`header-sync-chip${syncing ? ' header-sync-chip--syncing' : ''}`}
@@ -319,7 +335,7 @@ export default function App() {
         )}
 
         {/* Hamburger — always on mobile, print/logout on desktop */}
-        <div className="header-actions" ref={menuRef}>
+        {!isTvMode && <div className="header-actions" ref={menuRef}>
           <button
             className="btn-icon header-menu-trigger"
             onClick={() => setShowMenu((s) => !s)}
@@ -400,30 +416,31 @@ export default function App() {
               </div>
             </div>
           )}
-        </div>
+        </div>}
       </header>
 
       <WeatherWidget position="below-header" />
 
-      {scrapeIsStale && (
+      {/* Admin alerts aren't actionable from the couch — keep them off the TV. */}
+      {!isTvMode && scrapeIsStale && (
         <div className="scrape-alert">
           ⚠ Keep sync is overdue — last scraped {lastScrape.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Check the scraper on the Linux server (<code>cat ~/family-hub/scraper/scraper.log</code>).
         </div>
       )}
 
-      {syncError?.type === 'token_expired' && (
+      {!isTvMode && syncError?.type === 'token_expired' && (
         <div className="scrape-alert">
           ⚠ Google OAuth token expired — calendar sync is paused. Run <code>node get-token.js</code> in <code>worker/</code>, then <code>npx wrangler secret put GOOGLE_REFRESH_TOKEN</code>.
         </div>
       )}
 
-      {syncError && syncError.type !== 'token_expired' && (
+      {!isTvMode && syncError && syncError.type !== 'token_expired' && (
         <div className="scrape-alert">
           ⚠ Calendar &amp; weather sync failing since {fmtWhen(new Date(syncError.since || syncError.at))}: <code>{syncError.message || 'unknown error'}</code>. Details: <code>npx wrangler tail</code> in <code>worker/</code>.
         </div>
       )}
 
-      {!syncError && syncIsStale && (
+      {!isTvMode && !syncError && syncIsStale && (
         <div className="scrape-alert">
           ⚠ Calendar &amp; weather sync is overdue — last completed {fmtWhen(lastSync)}. Check the worker with <code>npx wrangler tail</code> in <code>worker/</code>.
         </div>
@@ -434,9 +451,9 @@ export default function App() {
         {!isMobile && (
           <div
             ref={sidebarRef}
-            className={`sidebar-wrap${sidebarOpen ? ' sidebar-wrap--open' : ''}`}
+            className={`sidebar-wrap${sidebarOpen || isTvMode ? ' sidebar-wrap--open' : ''}`}
           >
-            <div className="sidebar-rail">
+            {!isTvMode && <div className="sidebar-rail">
               <button
                 className="sidebar-rail-btn"
                 onClick={handleSidebarToggle}
@@ -450,8 +467,8 @@ export default function App() {
                 </svg>
                 {!sidebarOpen && <span className="sidebar-rail-label">List</span>}
               </button>
-            </div>
-            <ShoppingList pinned={sidebarPinned} onTogglePin={handleSidebarPin} profile={profile} />
+            </div>}
+            <ShoppingList pinned={sidebarPinned} onTogglePin={isTvMode ? undefined : handleSidebarPin} profile={profile} />
           </div>
         )}
       </div>

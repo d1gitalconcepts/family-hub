@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.15.2';
+export const APP_VERSION = '1.16.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.16.0',
+    date: 'December 2026',
+    notes: [
+      'TV mode: add ?tv=1 to the hub address for a display-only view — no buttons or menus, a big clock, the list always open, and text sized automatically so the whole week fits the screen',
+    ],
+  },
   {
     version: '1.15.2',
     date: 'December 2026',
