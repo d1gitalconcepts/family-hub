@@ -2399,39 +2399,37 @@ html, body, #root {
 }
 
 /* ── TV mode (?tv=1, see utils/tvMode.js) ──────────────────── */
-/* Everything is sized from --tv-scale, which tvMode.js tunes so the week
-   fills the screen without scrolling. html.tv outranks :root, so these win
-   over the defaults (App skips its font-size override in TV mode). */
+/* The app is laid out at (screen size / --tv-scale) and then scaled by
+   --tv-scale, so it always fills the screen exactly. tvMode.js picks the
+   largest scale at which the whole week fits. Scaling the page as a whole
+   (rather than just the text) also scales the fixed pixel widths of the
+   columns and list, which is what made the week overflow on the TV. */
 
-html.tv {
-  --tv-scale:       1.3;
-  --app-font-size:  calc(14px * var(--tv-scale));
-  --card-font:      calc(13px * var(--tv-scale));
-  --card-meta-font: calc(11px * var(--tv-scale));
-  --header-h:       calc(56px * var(--tv-scale));
-  --label-w:        calc(38px * var(--tv-scale));
-  /* The list shouldn't crowd the calendar as text grows. */
-  --sidebar-w:      calc(280px * min(var(--tv-scale), 1.15));
+html.tv, html.tv body { overflow: hidden; }
+
+html.tv #root {
+  width:  calc(100vw / var(--tv-scale, 1));
+  height: calc(100vh / var(--tv-scale, 1));
+  transform: scale(var(--tv-scale, 1));
+  transform-origin: 0 0;
 }
 
 /* Nothing on a TV is clickable; never show a stray pointer. */
 html.tv, html.tv * { cursor: none !important; }
 
-/* No scrollbars — the fit logic shrinks content instead. */
+/* No scrollbars — the fit logic shrinks the page instead. */
 html.tv .sections-body,
 html.tv .task-list { overflow: hidden; }
 
 /* No rail when the list is always open. */
 html.tv .sidebar-wrap--open { width: var(--sidebar-w); }
 
-html.tv .day-header.today .day-date {
-  width: calc(36px * var(--tv-scale));
-  height: calc(36px * var(--tv-scale));
-  line-height: calc(36px * var(--tv-scale));
+/* Break long words at syllables ("pota-toes") instead of mid-letter. */
+html.tv .event-title {
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
-
-html.tv .day-cell { min-height: calc(36px * var(--tv-scale)); }
-html.tv .day-cell-empty { font-size: var(--card-meta-font); }
 
 .tv-clock {
   margin-left: auto;
