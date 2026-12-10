@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // Live-subscribes to the logged-in user's own profiles row, so an admin's
 // edits (permissions, calendar/checklist visibility) take effect for an
 // already-logged-in family member without them having to log back in.
 export function useCurrentProfile(userId) {
+  const resyncTick = useResyncTick();
   const [profile, setProfile] = useState(undefined);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export function useCurrentProfile(userId) {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [userId]);
+  }, [userId, resyncTick]);
 
   return profile;
 }

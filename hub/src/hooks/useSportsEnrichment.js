@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 export function useSportsEnrichment() {
+  const resyncTick = useResyncTick();
   const [enrichments, setEnrichments] = useState({});
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export function useSportsEnrichment() {
     load();
 
     channel = supabase
-      .channel('sports_enrichment_rt')
+      .channel(`sports_enrichment_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sports_enrichment' }, (payload) => {
         if (payload.eventType === 'DELETE') {
           setEnrichments((prev) => {
@@ -37,7 +39,7 @@ export function useSportsEnrichment() {
       .subscribe();
 
     return () => { if (channel) supabase.removeChannel(channel); };
-  }, []);
+  }, [resyncTick]);
 
   return enrichments;
 }

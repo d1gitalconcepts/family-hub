@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // Full family member roster for the admin People tab. RLS scopes this to
@@ -12,6 +13,7 @@ import { supabase } from '../supabaseClient';
 // rolling back to server truth if the write fails. Mirrors useConfig's
 // optimistic-update pattern.
 export function useProfiles() {
+  const resyncTick = useResyncTick();
   const [profiles, setProfiles] = useState([]);
 
   const fetchProfiles = useCallback(async () => {
@@ -33,7 +35,7 @@ export function useProfiles() {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [fetchProfiles]);
+  }, [fetchProfiles, resyncTick]);
 
   const updateProfile = useCallback(async (id, patch) => {
     setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));

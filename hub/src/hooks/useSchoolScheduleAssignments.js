@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // The day-by-day content (course/teacher/room per period per day-letter)
 // for one kid's schedule — see school_schedule_assignments in schema.sql.
 export function useSchoolScheduleAssignments(scheduleId) {
+  const resyncTick = useResyncTick();
   const [assignments, setAssignments] = useState([]);
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export function useSchoolScheduleAssignments(scheduleId) {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [scheduleId]);
+  }, [scheduleId, resyncTick]);
 
   return assignments;
 }

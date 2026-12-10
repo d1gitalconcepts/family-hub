@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // Generic hook — reads any checklist note by key from the notes table.
 // Real-time subscription updates items when the scraper writes new data.
 export function useChecklistNote(key) {
+  const resyncTick = useResyncTick();
   const [items, setItems] = useState([]);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export function useChecklistNote(key) {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [key]);
+  }, [key, resyncTick]);
 
   return items;
 }

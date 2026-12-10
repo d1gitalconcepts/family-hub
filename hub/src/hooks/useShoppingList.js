@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // Reads shopping list items directly from the Keep-scraped notes table.
 // Keep is now the single source of truth — no Google Tasks involved.
 export function useShoppingList() {
+  const resyncTick = useResyncTick();
   const [items, setItems] = useState([]);
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export function useShoppingList() {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, []);
+  }, [resyncTick]);
 
   return items;
 }

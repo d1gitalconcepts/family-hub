@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // The block/time template for one kid's schedule — entered once,
 // independent of day-letter (see school_schedule_periods in schema.sql).
 export function useSchoolSchedulePeriods(scheduleId) {
+  const resyncTick = useResyncTick();
   const [periods, setPeriods] = useState([]);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export function useSchoolSchedulePeriods(scheduleId) {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [scheduleId]);
+  }, [scheduleId, resyncTick]);
 
   return periods;
 }

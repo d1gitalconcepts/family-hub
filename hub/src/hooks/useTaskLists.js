@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 export function useTaskLists() {
+  const resyncTick = useResyncTick();
   const [taskLists, setTaskLists] = useState([]);
 
   useEffect(() => {
@@ -22,7 +24,7 @@ export function useTaskLists() {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, []);
+  }, [resyncTick]);
 
   return taskLists;
 }

@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 export function useCalendarEvents(weekStart, weekEnd) {
+  const resyncTick = useResyncTick();
   const [events, setEvents] = useState([]);
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function useCalendarEvents(weekStart, weekEnd) {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [weekStart?.toISOString(), weekEnd?.toISOString()]);
+  }, [weekStart?.toISOString(), weekEnd?.toISOString(), resyncTick]);
 
   return events;
 }

@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 export function useConfig(key) {
+  const resyncTick = useResyncTick();
   const [value, setValue] = useState(undefined);
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export function useConfig(key) {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [key]);
+  }, [key, resyncTick]);
 
   async function updateValue(newValue) {
     setValue(newValue);

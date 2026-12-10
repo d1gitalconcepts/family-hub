@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // The reusable class catalog (course + teacher + room) for one kid's
@@ -21,6 +22,7 @@ import { supabase } from '../supabaseClient';
 // argument at render time (not just in the effect) catches that case
 // immediately and returns undefined until a fetch for THIS id lands.
 export function useSchoolClasses(scheduleId) {
+  const resyncTick = useResyncTick();
   const [state, setState] = useState({ forId: null, classes: undefined, error: null });
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function useSchoolClasses(scheduleId) {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [scheduleId]);
+  }, [scheduleId, resyncTick]);
 
   if (state.forId !== scheduleId) return [undefined, null];
   return [state.classes, state.error];

@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // All configured school schedules, one per kid (profile), with the
 // owning profile's display name joined in. Used by the kid-picker in
 // view mode and by the admin "Schedules" editor.
 export function useSchoolSchedules() {
+  const resyncTick = useResyncTick();
   const [schedules, setSchedules] = useState([]);
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export function useSchoolSchedules() {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, []);
+  }, [resyncTick]);
 
   return schedules;
 }

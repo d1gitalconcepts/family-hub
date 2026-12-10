@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useResyncTick } from './hooks/useResync';
 import LoginScreen from './components/LoginScreen';
 import WeekView from './components/WeekView';
 import ShoppingList from './components/ShoppingList';
@@ -32,6 +33,7 @@ function useIsMobile() {
 }
 
 export default function App() {
+  const resyncTick = useResyncTick();
   const [appName]                      = useConfig('app_name');
   const [accentColorCfg] = useConfig('accent_color');
   const [fontSizeCfg]    = useConfig('font_size');
@@ -123,7 +125,7 @@ export default function App() {
       })
       .subscribe();
     return () => supabase.removeChannel(ch);
-  }, []);
+  }, [resyncTick]);
 
   // Monitor Keep scraper freshness (admin only)
   useEffect(() => {
@@ -139,7 +141,7 @@ export default function App() {
       })
       .subscribe();
     return () => supabase.removeChannel(ch);
-  }, [profile?.is_admin]);
+  }, [profile?.is_admin, resyncTick]);
 
   const scrapeIsStale = profile?.is_admin && lastScrape && (Date.now() - lastScrape.getTime()) > 15 * 60 * 1000;
   // Worker cron runs every 5 min; 20 min without a completed sync means it's
@@ -169,7 +171,7 @@ export default function App() {
       })
       .subscribe();
     return () => supabase.removeChannel(ch);
-  }, [profile?.is_admin]);
+  }, [profile?.is_admin, resyncTick]);
 
   const requestSync = useCallback(async () => {
     setSyncing(true);

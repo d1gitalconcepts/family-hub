@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from './useResync';
 import { supabase } from '../supabaseClient';
 
 // One shared snow-day/holiday calendar that every kid's schedule reads
 // from — matches one district calendar applying to the whole household.
 export function useSchoolCalendarExceptions() {
+  const resyncTick = useResyncTick();
   const [exceptions, setExceptions] = useState([]);
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export function useSchoolCalendarExceptions() {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, []);
+  }, [resyncTick]);
 
   return exceptions;
 }

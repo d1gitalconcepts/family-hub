@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { useResyncTick } from '../hooks/useResync';
 import { supabase } from '../supabaseClient';
 
 export default function StatusBar() {
+  const resyncTick = useResyncTick();
   const [lastSync, setLastSync] = useState(null);
 
   useEffect(() => {
@@ -23,7 +25,7 @@ export default function StatusBar() {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, []);
+  }, [resyncTick]);
 
   function formatSync(ts) {
     if (!ts) return 'Never synced';
