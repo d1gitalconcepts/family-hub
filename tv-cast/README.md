@@ -45,6 +45,22 @@ install beyond `catt` itself.
    use "Add to Home screen". For a one-tap cast to a specific TV, save
    `http://<htpc-ip>:8765/cast?device=Deck+TV` instead.
 
+## TVs with no keyboard
+
+Create a separate family member in the hub (Settings → admin) for the TV, with
+its own long password and the fewest permissions, then add its password to the
+service file:
+
+```
+Environment=HUB_TV_PASSWORD=the-tv-account-password
+```
+
+The cast server adds it to the address after `#login=`. That part is never sent
+to the web server; the hub (in TV mode only) signs in with it and removes it
+from the address straight away. The phone never sees it. A TV that's already
+signed in stays signed in as whoever it is. The service file holds the
+password, so keep it readable only by you: `chmod 600 ~/.config/systemd/user/hub-cast.service`.
+
 ## Notes
 
 - Reserve the HTPC's IP in your router so the shortcut keeps working.

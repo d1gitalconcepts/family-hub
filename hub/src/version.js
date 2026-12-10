@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.18.1';
+export const APP_VERSION = '1.18.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.18.2',
+    date: 'December 2026',
+    notes: [
+      'TV: TVs with no keyboard can sign in by themselves — the cast server passes the TV account\'s password, and the hub removes it from the address right away',
+    ],
+  },
   {
     version: '1.18.1',
     date: 'December 2026',

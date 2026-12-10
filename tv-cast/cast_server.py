@@ -16,6 +16,9 @@ Settings come from environment variables (see tv-cast/README.md):
   CATT_DEVICES  comma-separated Chromecast names as `catt scan` shows
                 them, e.g. "Deck TV, Living Room TV"                (required;
                 CATT_DEVICE with a single name also works)
+  HUB_TV_PASSWORD  password of the hub's TV account (optional). Added to
+                the cast address after "#" so TVs with no keyboard sign in
+                by themselves; it never reaches the phone.
   CATT_PATH     path to catt (default ~/.local/bin/catt)
   PORT          port to listen on (default 8765)
 """
@@ -27,7 +30,7 @@ import sys
 import threading
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 
 # Accept the address with or without "?tv=1" (or a trailing slash); the TV
 # view's query is added below.
@@ -40,12 +43,16 @@ if not HUB_URL or not DEVICES:
     sys.exit("Set HUB_URL and CATT_DEVICES (see tv-cast/README.md).")
 
 TV_URL = f"{HUB_URL}/?tv=1"
+TV_PASSWORD = os.environ.get("HUB_TV_PASSWORD", "")
+# The hub signs in from "#login=…" (never sent to the web server) and then
+# removes it from the address.
+CAST_URL = TV_URL + (f"#{urlencode({'login': TV_PASSWORD})}" if TV_PASSWORD else "")
 COOKIE = "tv_device"
 
 
 def command(action, device):
     if action == "cast":
-        return [CATT, "-d", device, "cast_site", TV_URL]
+        return [CATT, "-d", device, "cast_site", CAST_URL]
     return [CATT, "-d", device, "stop"]
 
 
@@ -57,8 +64,11 @@ def run(cmd):
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as err:
-        return False, str(err)
-    return out.returncode == 0, (out.stderr or out.stdout).strip()
+        return False, str(err).replace(TV_PASSWORD, "…") if TV_PASSWORD else str(err)
+    detail = (out.stderr or out.stdout).strip()
+    if TV_PASSWORD:
+        detail = detail.replace(quote(TV_PASSWORD), "…").replace(TV_PASSWORD, "…")
+    return out.returncode == 0, detail
 
 
 PAGE = """<!doctype html>
@@ -146,5 +156,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Casting {TV_URL} to {', '.join(DEVICES)} — open http://<this machine's IP>:{PORT}/", flush=True)
+    login = " (with TV sign-in)" if TV_PASSWORD else ""
+    print(f"Casting {TV_URL}{login} to {', '.join(DEVICES)} — open http://<this machine's IP>:{PORT}/", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

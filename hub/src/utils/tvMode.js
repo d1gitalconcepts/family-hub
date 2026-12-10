@@ -25,3 +25,23 @@ export function startTvMode() {
   applyScale();
   window.addEventListener('resize', applyScale);
 }
+
+// Sign-in for TVs with no keyboard: the cast server opens
+// `/?tv=1#login=<password>` for a dedicated TV account. The part after "#" is
+// never sent to the server, and it's taken out of the address as soon as the
+// page loads so it isn't left visible or saved. Only honored in TV mode, so a
+// normal hub link can't be used to sign someone in.
+const tvLoginPassword = (() => {
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  if (!hash.has('login')) return null;
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  return isTvMode ? hash.get('login') : null;
+})();
+
+// Returns the #login= password once; later calls get null.
+let tvLoginTaken = false;
+export function takeTvLoginPassword() {
+  if (tvLoginTaken) return null;
+  tvLoginTaken = true;
+  return tvLoginPassword;
+}

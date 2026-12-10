@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useResyncTick } from './hooks/useResync';
 import { useClock } from './hooks/useClock';
-import { isTvMode } from './utils/tvMode';
+import { isTvMode, takeTvLoginPassword } from './utils/tvMode';
 import LoginScreen from './components/LoginScreen';
 import WeekView from './components/WeekView';
 import TvRotator from './components/tv/TvRotator';
@@ -10,7 +10,7 @@ import AdminSettings from './components/AdminSettings';
 import SchoolSchedule from './components/SchoolSchedule';
 import MyCalendarView from './components/MyCalendarView';
 import WeatherWidget from './components/WeatherWidget';
-import { getSession, logout } from './auth';
+import { getSession, logout, loginWithPassword } from './auth';
 import { supabase } from './supabaseClient';
 import { useConfig } from './hooks/useConfig';
 import { useCurrentProfile } from './hooks/useCurrentProfile';
@@ -81,7 +81,11 @@ export default function App() {
   useEffect(() => {
     localStorage.removeItem('fh_role'); // stale key from the old role-string auth scheme
     async function checkSession() {
-      const s = await getSession();
+      let s = await getSession();
+      // TV with no keyboard: sign in with the password the cast server put
+      // in the address (#login=). An existing sign-in is kept.
+      const tvPassword = takeTvLoginPassword();
+      if (!s && tvPassword) s = (await loginWithPassword(tvPassword))?.session || null;
       if (s) setSession(s);
       setLoading(false);
     }

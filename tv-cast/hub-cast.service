@@ -9,6 +9,8 @@ Environment=HUB_URL=https://your-hub-url
 # TVs for the dropdown, comma-separated, as `catt scan` shows them. The first
 # is the default until a phone picks another.
 Environment=CATT_DEVICES=Deck TV, Living Room TV
+# Optional: the hub's TV account password, so TVs sign in by themselves.
+#Environment=HUB_TV_PASSWORD=
 ExecStart=/usr/bin/python3 %h/family-hub/tv-cast/cast_server.py
 Restart=on-failure
 RestartSec=5
