@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useClock } from '../hooks/useClock';
 import SectionRow from './SectionRow';
 import { useCalendarEvents } from '../hooks/useCalendarEvents';
 import { useConfig } from '../hooks/useConfig';
@@ -20,6 +21,10 @@ function getWeekDays(anchor) {
     d.setDate(start.getDate() + i);
     return d;
   });
+}
+
+function sameDay(a, b) {
+  return a.getDate() === b.getDate() && a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
 }
 
 function formatWeekLabel(days) {
@@ -120,12 +125,9 @@ export default function WeekView({ profile }) {
   const [navStyleCfg]      = useConfig('nav_style');
   const [sportsDisplayCfg] = useConfig('sports_display');
 
-  const [, setMinuteTick] = useState(0);
-  useEffect(() => {
-    if (navStyleCfg?.preset !== 'sunrise') return;
-    const id = setInterval(() => setMinuteTick((n) => n + 1), 60_000);
-    return () => clearInterval(id);
-  }, [navStyleCfg?.preset]);
+  // Ticks every minute so time-of-day styling (sunrise nav, past-event
+  // dimming, today's column) stays current on a display left open for days.
+  const today = useClock();
 
   // testCode overrides real conditions for preview; otherwise use weather_current code (Open-Meteo)
   // with hourly forecast fallback. Returns undefined while config hasn't loaded yet (suppresses flash).
@@ -204,7 +206,17 @@ export default function WeekView({ profile }) {
   // Mobile: default to today's index in the week (0=Sun … 6=Sat)
   const [mobileDayIdx, setMobileDayIdx] = useState(() => new Date().getDay());
 
-  const today     = new Date();
+  // At midnight, follow the date forward — but only if the person was
+  // looking at the current week/day. Someone who paged to another week keeps
+  // their place. (Adjusting state during render on a change is React's
+  // recommended alternative to a syncing effect.)
+  const [shownToday, setShownToday] = useState(today);
+  if (!sameDay(shownToday, today)) {
+    setShownToday(today);
+    if (sameDay(getWeekDays(anchor)[0], getWeekDays(shownToday)[0])) setAnchor(today);
+    if (mobileDayIdx === shownToday.getDay()) setMobileDayIdx(today.getDay());
+  }
+
   const days      = getWeekDays(anchor);
   const weekStart = days[0];
   const weekEnd   = new Date(days[7]); weekEnd.setHours(23, 59, 59, 999);
@@ -214,10 +226,6 @@ export default function WeekView({ profile }) {
     ? [...calEvents, ...myClassSchedule.events]
     : calEvents;
   const rotationByDay = useRotationDayLabels(profile, days);
-
-  function sameDay(a, b) {
-    return a.getDate() === b.getDate() && a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
-  }
 
   // Build grid template: today's column is wider than the rest
   const todayIdx = days.findIndex((d) => sameDay(d, today));
