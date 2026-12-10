@@ -760,8 +760,27 @@ html, body, #root {
 .event-card--chip .event-cal,
 .event-card--chip .event-desc-snippet { color: color-mix(in srgb, var(--cal-color, #4285f4) 70%, var(--text-muted)); }
 
-/* Badge circle */
-.event-logo-circle { flex-shrink: 0; }
+/* Badge circle (BadgeCircle.jsx) */
+.event-logo-circle {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--badge-color) 20%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--badge-color) 50%, transparent);
+  color: var(--badge-color);
+  font-size: 16px;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.event-logo-circle--text {
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
+}
 
 .event-desc-snippet {
   display: block;
@@ -2407,6 +2426,13 @@ html, body, #root {
 
 html.tv, html.tv body { overflow: hidden; }
 
+/* Event text a step up from the default sizes; the fit then scales the
+   page as a whole, so this shifts space from headers to event content. */
+html.tv {
+  --card-font:      15px;
+  --card-meta-font: 12px;
+}
+
 html.tv #root {
   width:  calc(100vw / var(--tv-scale, 1));
   height: calc(100vh / var(--tv-scale, 1));
@@ -2418,11 +2444,7 @@ html.tv #root {
 html.tv, html.tv * { cursor: none !important; }
 
 /* No scrollbars — the fit logic shrinks the page instead. */
-html.tv .sections-body,
-html.tv .task-list { overflow: hidden; }
-
-/* No rail when the list is always open. */
-html.tv .sidebar-wrap--open { width: var(--sidebar-w); }
+html.tv .sections-body { overflow: hidden; }
 
 /* Break long words at syllables ("pota-toes") instead of mid-letter. */
 html.tv .event-title {

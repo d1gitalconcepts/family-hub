@@ -448,12 +448,13 @@ export default function App() {
 
       <div className="app-body">
         <WeekView key={viewKey} profile={profile} />
-        {!isMobile && (
+        {/* TV mode gives the lists' space to the calendar. */}
+        {!isMobile && !isTvMode && (
           <div
             ref={sidebarRef}
-            className={`sidebar-wrap${sidebarOpen || isTvMode ? ' sidebar-wrap--open' : ''}`}
+            className={`sidebar-wrap${sidebarOpen ? ' sidebar-wrap--open' : ''}`}
           >
-            {!isTvMode && <div className="sidebar-rail">
+            <div className="sidebar-rail">
               <button
                 className="sidebar-rail-btn"
                 onClick={handleSidebarToggle}
@@ -467,8 +468,8 @@ export default function App() {
                 </svg>
                 {!sidebarOpen && <span className="sidebar-rail-label">List</span>}
               </button>
-            </div>}
-            <ShoppingList pinned={sidebarPinned} onTogglePin={isTvMode ? undefined : handleSidebarPin} profile={profile} />
+            </div>
+            <ShoppingList pinned={sidebarPinned} onTogglePin={handleSidebarPin} profile={profile} />
           </div>
         )}
       </div>

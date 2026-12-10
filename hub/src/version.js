@@ -5,7 +5,7 @@ export const CHANGELOG = [
     version: '1.16.0',
     date: 'December 2026',
     notes: [
-      'TV mode: add ?tv=1 to the hub address for a display-only view — no buttons or menus, a big clock, the list always open, and the page scaled automatically so the whole week fits the screen',
+      'TV mode: add ?tv=1 to the hub address for a display-only view — no buttons or menus, a big clock, no side lists, and the page scaled automatically so the whole week fits the screen',
     ],
   },
   {
