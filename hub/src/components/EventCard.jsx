@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import SportsPanel from './SportsPanel';
 import BadgeCircle from './BadgeCircle';
+import { stripLeadingEmoji, eventEmoji } from '../utils/eventIcon';
 import { useConfig } from '../hooks/useConfig';
 import { getPlacePhoto, getSportVenueQuery } from '../utils/placePhoto';
 import { getTitlePhoto } from '../utils/titlePhoto';
@@ -179,13 +180,6 @@ export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRu
     return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(location)}`;
   }
 
-  function stripLeadingEmoji(str) {
-    if (!str) return str;
-    // Remove one leading emoji (including optional variation selector + skin tone)
-    // and any whitespace that follows it
-    return str.replace(/^(\p{Emoji_Presentation}|\p{Extended_Pictographic})[\uFE0F\u{1F3FB}-\u{1F3FF}]?\s*/u, '').trim();
-  }
-
   const cleanSummary = stripLeadingEmoji(event.summary || '');
 
   // Normalize verbose sports titles for display (keep cleanSummary for keyword/icon matching)
@@ -202,20 +196,7 @@ export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRu
     ? `${enrichment.data.awayTeam.abbrev} @ ${enrichment.data.homeTeam.abbrev}`
     : displayTitle;
 
-  function getKeywordIcon(title) {
-    if (!iconRules?.length) return null;
-    const lower = title.toLowerCase();
-    for (const rule of iconRules) {
-      if (!rule.icon || !rule.keyword) continue;
-      const keywords = rule.keyword.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
-      if (keywords.some(k => lower.includes(k))) return rule.icon;
-    }
-    return null;
-  }
-
-  const emoji = (iconRulesOverride ?? true)
-    ? getKeywordIcon(cleanSummary) || calEmoji
-    : calEmoji || getKeywordIcon(cleanSummary);
+  const emoji = eventEmoji(cleanSummary, iconRules, iconRulesOverride, calEmoji);
 
   function renderTextElement(el) {
     if (el.key === 'time') {
