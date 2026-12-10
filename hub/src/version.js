@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.15.1';
+export const APP_VERSION = '1.15.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.15.2',
+    date: 'December 2026',
+    notes: [
+      'The hub can now be left open for days (e.g. on the TV): it moves to the new day at midnight, catches up on anything missed after Wi-Fi drops or the screen wakes, and reloads itself when a new version is deployed',
+    ],
+  },
   {
     version: '1.15.1',
     date: 'November 2026',
