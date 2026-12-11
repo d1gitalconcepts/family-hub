@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.19.0';
+export const APP_VERSION = '1.19.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.19.1',
+    date: 'December 2026',
+    notes: [
+      'TV: letter badges (calendars without an emoji) are now the same size as emoji badges, with larger letters',
+    ],
+  },
   {
     version: '1.19.0',
     date: 'December 2026',
