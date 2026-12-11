@@ -1,47 +1,9 @@
-import { useRef } from 'react';
 import { useWeekData } from '../../hooks/useWeekData';
 import { forecastForDay } from '../../utils/sectionEvents';
-import { stripLeadingEmoji } from '../../utils/eventIcon';
 import { wmo } from '../../utils/wmo';
 import TvEventList from './TvEventList';
-import { useFitCount } from './useFitCount';
-import { startOfDay, calendarsById, eventsForDay, formatTime, planWeekAhead } from './tvData';
-
-function LaterList({ data, days, fitKey }) {
-  const listRef = useRef(null);
-  const rows = days.flatMap((day) => {
-    const events = eventsForDay(data, day);
-    if (events.length === 0) return [];
-    return [
-      { key: `d-${day.toDateString()}`, header: day.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) },
-      ...events.map((e) => ({
-        key: `${day.toDateString()}-${e.google_id}`,
-        color: data.calendars.find((c) => c.id === e.calendar_id)?.color || e.cal_color || '#4285f4',
-        time: e.is_all_day || !e.start_at ? null : formatTime(e.start_at),
-        title: stripLeadingEmoji(e.summary || '') || '(untitled)',
-      })),
-    ];
-  });
-  const shown   = useFitCount(listRef, `${fitKey}|${rows.map((r) => r.key).join(',')}`);
-  const visible = shown === null ? rows : rows.slice(0, shown);
-  const hiddenEvents = rows.slice(visible.length).filter((r) => !r.header).length;
-
-  if (rows.length === 0) return <div className="tv-day-free">Nothing planned yet</div>;
-
-  return (
-    <ul className="tv-events tv-later" ref={listRef}>
-      {visible.map((r) => (r.header
-        ? <li key={r.key} className="tv-later-day">{r.header}</li>
-        : (
-          <li key={r.key} className="tv-later-event" style={{ '--cal-color': r.color }}>
-            <span className="tv-later-dot" />
-            <span>{r.time && <span className="tv-muted">{r.time} </span>}{r.title}</span>
-          </li>
-        )))}
-      {hiddenEvents > 0 && <li className="tv-events-more">+{hiddenEvents} more</li>}
-    </ul>
-  );
-}
+import DayGroupedList from './DayGroupedList';
+import { startOfDay, calendarsById, eventsForDay, planWeekAhead } from './tvData';
 
 // The week ahead: a column per day through Sunday, then a condensed column
 // for the following week (see planWeekAhead).
@@ -110,7 +72,12 @@ export default function TvWeekScreen({ profile, now, fitKey, settings }) {
                 </span>
               </div>
             </div>
-            <LaterList data={data} days={plan.later} fitKey={`${fitKey}|${template}`} />
+            <DayGroupedList
+              days={plan.later}
+              eventsFor={(day) => eventsForDay(data, day)}
+              calendars={data.calendars}
+              fitKey={`${fitKey}|${template}`}
+            />
           </section>
         )}
       </div>

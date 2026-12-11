@@ -1,6 +1,15 @@
-export const APP_VERSION = '1.18.2';
+export const APP_VERSION = '1.19.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.19.0',
+    date: 'December 2026',
+    notes: [
+      'TV: build your own pages in Settings → TV — add, name, reorder and remove them, each with its own time on screen',
+      'TV: four page layouts — Grid (2×2), Side by side, Feature (one big tile and two small) and Full screen',
+      'TV: new Calendar tile showing one calendar or one row of the week grid for today, the next 3 days or the week',
+    ],
+  },
   {
     version: '1.18.2',
     date: 'December 2026',

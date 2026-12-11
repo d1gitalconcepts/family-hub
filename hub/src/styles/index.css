@@ -2503,6 +2503,14 @@ html.tv, html.tv * { cursor: none !important; }
   gap: 0.6em;
 }
 
+/* Page layouts (TV_LAYOUTS) */
+.tv-tiles--split { grid-template-rows: minmax(0, 1fr); }
+.tv-tiles--feature { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.tv-tiles--feature > :first-child { grid-row: span 2; }
+.tv-tiles--full { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+
+.tv-tile-range { font-size: 0.7em; }
+
 .tv-days {
   flex: 1;
   min-height: 0;
@@ -2985,3 +2993,69 @@ html.tv, html.tv * { cursor: none !important; }
 }
 
 .tv-settings-tile { display: flex; flex-direction: column; gap: 4px; }
+.tv-settings-tiles--split,
+.tv-settings-tiles--feature { grid-template-columns: 1fr 1fr; }
+.tv-settings-tiles--feature > :first-child { grid-row: span 2; }
+.tv-settings-tiles--full { grid-template-columns: 1fr; }
+
+.tv-settings-page {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.tv-settings-page .tv-settings-screen { border: 0; background: transparent; }
+
+.tv-settings-name {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--s-base);
+  font-weight: 600;
+}
+
+.tv-settings-name:hover,
+.tv-settings-name:focus { border-color: var(--border); background: var(--bg-secondary); outline: none; }
+.tv-settings-name--fixed:hover { border-color: transparent; background: transparent; }
+
+.tv-settings-expand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font);
+}
+
+.tv-settings-page-body {
+  padding: 4px 12px 12px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Tiny layout pictures */
+.tv-layout-icon {
+  display: inline-grid;
+  width: 22px;
+  height: 14px;
+  gap: 2px;
+  vertical-align: middle;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.tv-layout-icon > span { background: currentColor; opacity: 0.45; border-radius: 1px; }
+.tv-layout-icon--split { grid-template-rows: 1fr; }
+.tv-layout-icon--feature { grid-template-columns: 1.4fr 1fr; }
+.tv-layout-icon--feature > :first-child { grid-row: span 2; }
+.tv-layout-icon--full { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+
