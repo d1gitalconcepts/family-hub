@@ -1,6 +1,7 @@
 import { useConfig } from './useConfig';
 import WeatherNavCanvas from '../components/WeatherNavCanvas';
 import { weatherKind } from '../utils/weatherKind';
+import { isNighttime } from '../utils/sky';
 import TwilightNavCanvas from '../components/TwilightNavCanvas';
 import HolidayNavCanvas, { getActiveHoliday } from '../components/HolidayNavCanvas';
 
@@ -66,6 +67,18 @@ const WEATHER_BG = {
   storm:        'linear-gradient(90deg, rgba(20,24,48,0.56),    rgba(12,15,38,0.54))',
 };
 
+// At night the sky darkens: a navy veil over the day colour, stronger for
+// clear and partly cloudy skies (so stars and moon show) and lighter for the
+// already-grey wet ones. Capped near the storm bar's darkness so the bar's
+// text stays readable.
+const NIGHT_VEIL = { clear: 0.40, partly: 0.36 };
+function weatherBg(kind, night) {
+  const day = WEATHER_BG[kind] || WEATHER_BG.clear;
+  if (!night) return day;
+  const a = NIGHT_VEIL[kind] ?? (kind === 'storm' ? 0.10 : 0.22);
+  return `linear-gradient(rgba(12,16,48,${a}), rgba(12,16,48,${a})), ${day}`;
+}
+
 export function useNavDecor() {
   const [weatherCurrent] = useConfig('weather_current');
   const [navStyleCfg]    = useConfig('nav_style');
@@ -87,7 +100,7 @@ export function useNavDecor() {
     if (preset === 'accent')  return { background: 'color-mix(in srgb, var(--accent) 18%, var(--bg-secondary))' };
     if (preset === 'sunrise') return sunriseNavBg(forecast?.[0]?.sunrise, forecast?.[0]?.sunset);
     if (preset === 'weather') return currentWeatherCode === undefined ? { position: 'relative', overflow: 'hidden' } : {
-      background: WEATHER_BG[weatherKind(currentWeatherCode)] || WEATHER_BG.clear,
+      background: weatherBg(weatherKind(currentWeatherCode), isNighttime(forecast?.[0]?.sunrise, forecast?.[0]?.sunset, navStyleCfg?.testNight ?? null)),
       position: 'relative',
       overflow: 'hidden',
     };

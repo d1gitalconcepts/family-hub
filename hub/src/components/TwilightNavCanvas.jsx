@@ -1,11 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { fitCanvas, framePacer } from '../utils/navCanvas';
-
-function getMoonPhase() {
-  const KNOWN_NEW_MOON_MS = new Date('2000-01-06T18:14:00Z').getTime();
-  const LUNAR_CYCLE_MS = 29.530589 * 24 * 60 * 60 * 1000;
-  return ((Date.now() - KNOWN_NEW_MOON_MS) % LUNAR_CYCLE_MS) / LUNAR_CYCLE_MS;
-}
+import { fitCanvas, framePacer, glowSprite } from '../utils/navCanvas';
+import { getMoonPhase, drawMoon, makeStars, drawStars } from '../utils/sky';
 
 function makeFogLayers(w, h) {
   return Array.from({ length: 4 }, () => ({
@@ -16,65 +11,6 @@ function makeFogLayers(w, h) {
     phase: Math.random() * Math.PI * 2,
     alpha: 0.045 + Math.random() * 0.035,
   }));
-}
-
-function makeStars(w, h) {
-  return Array.from({ length: 48 }, () => ({
-    x:      Math.random() * w,
-    y:      Math.random() * h,
-    r:      0.4 + Math.random() * 1.0,
-    alpha:  0.18 + Math.random() * 0.42,
-    phase:  Math.random() * Math.PI * 2,
-  }));
-}
-
-function drawMoon(ctx, cx, cy, r, phase) {
-  const LIT  = 'rgba(238,230,185,0.90)';
-  const DARK = 'rgba(22,16,44,0.72)';
-  const waxing = phase <= 0.5;
-  // ex: negative = crescent, 0 = quarter, positive = gibbous
-  const ex = -r * Math.cos(phase * 2 * Math.PI);
-
-  // Soft glow halo
-  const glow = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, r * 5.5);
-  glow.addColorStop(0,   'rgba(175,155,255,0.18)');
-  glow.addColorStop(0.5, 'rgba(130,100,220,0.07)');
-  glow.addColorStop(1,   'rgba(100,70,200,0)');
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 5.5, 0, Math.PI * 2);
-  ctx.fillStyle = glow;
-  ctx.fill();
-
-  // Moon disk — clip so dark/lit fills stay inside
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-
-  ctx.fillStyle = DARK;
-  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-
-  // Lit semicircle (right=waxing, left=waning)
-  ctx.fillStyle = LIT;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, !waxing);
-  ctx.closePath();
-  ctx.fill();
-
-  // Terminator ellipse
-  const absEx = Math.abs(ex);
-  if (absEx > 0.5) {
-    // gibbous: paint lit on dark side; crescent: paint dark on lit side
-    ctx.fillStyle = ex > 0 ? LIT : DARK;
-    // ellipse goes on the dark side for gibbous, lit side for crescent
-    const rightSide = (ex > 0 && !waxing) || (ex < 0 && waxing);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, absEx, r, 0, -Math.PI / 2, Math.PI / 2, !rightSide);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  ctx.restore();
 }
 
 export default function TwilightNavCanvas() {
@@ -88,6 +24,7 @@ export default function TwilightNavCanvas() {
 
     let animId, t = 0, w = 0, h = 0, k = 1;
     const pace = framePacer();
+    const starGlow = glowSprite([255, 255, 255], 32);
     let fogLayers = [], stars = [];
 
     function resize() {
@@ -122,13 +59,7 @@ export default function TwilightNavCanvas() {
       }
 
       // Twinkling stars
-      for (const s of stars) {
-        const a = s.alpha * (0.65 + 0.35 * Math.sin(t * 0.025 + s.phase));
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`;
-        ctx.fill();
-      }
+      drawStars(ctx, stars, t, starGlow);
 
       // Moon — right side of bar, vertically centered
       drawMoon(ctx, w * 0.84, h * 0.5, h * 0.28, phase);

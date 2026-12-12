@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { fitCanvas } from '../utils/navCanvas';
+import { fitCanvas, glowSprite } from '../utils/navCanvas';
 
 // ─── date helpers ──────────────────────────────────────────────────────────────
 
@@ -422,21 +422,6 @@ function drawHalloween(ctx, w, h, t, s) {
 // sprites instead of shadowBlur, which keeps it cheap on TV sticks.
 
 const XMAS_LIGHT_COLS = ['#ff4b4b', '#ffd23f', '#4fc3ff', '#5dff8a', '#ff7ae0', '#ffa94d'];
-
-// A soft round glow in one colour ([r, g, b]). It fades to that same colour
-// at zero alpha: fading to transparent black would leave a grey halo.
-function glowSprite([r, g, b], size = 64) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const x = c.getContext('2d');
-  const grad = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  grad.addColorStop(0,    `rgba(${r},${g},${b},0.95)`);
-  grad.addColorStop(0.25, `rgba(${r},${g},${b},0.75)`);
-  grad.addColorStop(1,    `rgba(${r},${g},${b},0)`);
-  x.fillStyle = grad;
-  x.fillRect(0, 0, size, size);
-  return c;
-}
 
 function hexRgb(hex) {
   const n = parseInt(hex.slice(1), 16);

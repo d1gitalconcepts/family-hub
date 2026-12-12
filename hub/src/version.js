@@ -1,6 +1,16 @@
-export const APP_VERSION = '1.22.0';
+export const APP_VERSION = '1.23.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.23.0',
+    date: 'December 2026',
+    notes: [
+      'Weather bar: overcast now shows a rolling deck of clouds, and fog drifts across in long mist bands',
+      'Weather bar: partly cloudy shows shaded clouds drifting past the sun (or the moon at night)',
+      'Weather bar: the sky darkens at night so stars show, and the moon is drawn in its real phase with a soft earthshine',
+      'Weather bar: storms strike with forked lightning, rain splashes at the bottom, and snow falls in three layers that show on light bars too',
+    ],
+  },
   {
     version: '1.22.0',
     date: 'December 2026',

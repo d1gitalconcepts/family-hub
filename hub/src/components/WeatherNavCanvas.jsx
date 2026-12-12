@@ -1,6 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { fitCanvas, framePacer } from '../utils/navCanvas';
+import { fitCanvas, framePacer, glowSprite } from '../utils/navCanvas';
 import { weatherKind } from '../utils/weatherKind';
+import {
+  isNighttime, getSunPosition, getMoonNightPosition, getMoonPhase,
+  drawMoon, makeStars, drawStars,
+} from '../utils/sky';
+
+// The weather bar: an animated scene for the current conditions. Motion is
+// tuned in 60fps "frames" and scaled by framePacer, so it runs at the same
+// speed on any screen. Sizes are relative to the bar height (h) so the
+// scene looks the same in the week bar and the TV band.
 
 // Returns 1 (light), 2 (moderate), or 3 (heavy) for precipitation kinds
 function weatherIntensity(code) {
@@ -12,93 +21,9 @@ function weatherIntensity(code) {
   return 2;
 }
 
-function isoToMin(iso) {
-  if (!iso) return null;
-  const time = iso.includes('T') ? iso.split('T')[1] : iso;
-  const [hh, mm] = time.split(':');
-  return parseInt(hh, 10) * 60 + (parseInt(mm, 10) || 0);
-}
+const rand = (a, b) => a + Math.random() * (b - a);
 
-function isNighttime(sunriseIso, sunsetIso) {
-  const now  = new Date().getHours() * 60 + new Date().getMinutes();
-  const rise = isoToMin(sunriseIso) ?? 360;
-  const set  = isoToMin(sunsetIso)  ?? 1200;
-  return now < rise || now > set;
-}
-
-function getSunPosition(sunriseIso, sunsetIso, w, h) {
-  const now  = new Date().getHours() * 60 + new Date().getMinutes();
-  const rise = isoToMin(sunriseIso) ?? 360;
-  const set  = isoToMin(sunsetIso)  ?? 1200;
-  const t    = Math.max(0, Math.min(1, (now - rise) / (set - rise)));
-  const arc  = Math.sin(t * Math.PI);
-  return { x: w * (0.07 + t * 0.86), y: h * (0.88 - arc * 0.60), brightness: 0.45 + 0.55 * arc };
-}
-
-function getMoonNightPosition(sunriseIso, sunsetIso, w, h) {
-  const now  = new Date().getHours() * 60 + new Date().getMinutes();
-  const rise = isoToMin(sunriseIso) ?? 360;
-  const set  = isoToMin(sunsetIso)  ?? 1200;
-  const nightLen   = (1440 - set) + rise;
-  const intoNight  = now >= set ? now - set : (1440 - set) + now;
-  const t   = Math.max(0, Math.min(1, intoNight / nightLen));
-  const arc = Math.sin(t * Math.PI);
-  return { x: w * (0.07 + t * 0.86), y: h * (0.88 - arc * 0.60), brightness: 0.50 + 0.50 * arc };
-}
-
-function getMoonPhase() {
-  const KNOWN_NEW_MOON_MS = new Date('2000-01-06T18:14:00Z').getTime();
-  const LUNAR_CYCLE_MS    = 29.530589 * 24 * 60 * 60 * 1000;
-  return ((Date.now() - KNOWN_NEW_MOON_MS) % LUNAR_CYCLE_MS) / LUNAR_CYCLE_MS;
-}
-
-function makeStars(w, h) {
-  return Array.from({ length: 48 }, () => ({
-    x:     Math.random() * w,
-    y:     Math.random() * h,
-    r:     0.4 + Math.random() * 1.0,
-    alpha: 0.18 + Math.random() * 0.42,
-    phase: Math.random() * Math.PI * 2,
-  }));
-}
-
-function drawMoon(ctx, cx, cy, r, phase, brightness = 1) {
-  const LIT    = `rgba(238,230,185,${(0.90 * brightness).toFixed(2)})`;
-  const DARK   = 'rgba(22,16,44,0.72)';
-  const waxing = phase <= 0.5;
-  const ex     = -r * Math.cos(phase * 2 * Math.PI);
-
-  const glow = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, r * 5.5);
-  glow.addColorStop(0,   `rgba(175,155,255,${(0.18 * brightness).toFixed(2)})`);
-  glow.addColorStop(0.5, `rgba(130,100,220,${(0.07 * brightness).toFixed(2)})`);
-  glow.addColorStop(1,    'rgba(100,70,200,0)');
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 5.5, 0, Math.PI * 2);
-  ctx.fillStyle = glow;
-  ctx.fill();
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = DARK;
-  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-  ctx.fillStyle = LIT;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, !waxing);
-  ctx.closePath();
-  ctx.fill();
-  const absEx = Math.abs(ex);
-  if (absEx > 0.5) {
-    ctx.fillStyle = ex > 0 ? LIT : DARK;
-    const rightSide = (ex > 0 && !waxing) || (ex < 0 && waxing);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, absEx, r, 0, -Math.PI / 2, Math.PI / 2, !rightSide);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
-}
+// ─── sun ─────────────────────────────────────────────────────────────────────
 
 function drawSun(ctx, cx, cy, r, t, brightness = 1) {
   const b = brightness;
@@ -112,9 +37,10 @@ function drawSun(ctx, cx, cy, r, t, brightness = 1) {
   ctx.fillStyle = glow;
   ctx.fill();
 
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = Math.max(1, r * 0.12);
+  ctx.lineCap = 'round';
   for (let i = 0; i < 8; i++) {
-    const a     = (i / 8) * Math.PI * 2;
+    const a     = (i / 8) * Math.PI * 2 + t * 0.002;
     const pulse = 0.75 + 0.25 * Math.sin(t * 0.032 + i * 0.72);
     const inner = r * 1.45;
     const outer = r * (2.0 + 0.5 * pulse);
@@ -138,94 +64,197 @@ function drawSun(ctx, cx, cy, r, t, brightness = 1) {
   ctx.fill();
 }
 
-function makeFogLayers(w, h) {
+// ─── atmosphere (soft drifting haze behind every scene) ─────────────────────
+
+function makeHaze(w, h) {
   return Array.from({ length: 4 }, () => ({
-    x:     Math.random() * w * 1.2 - w * 0.1,
-    baseY: h * (0.2 + Math.random() * 0.6),
-    r:     Math.max(w, h) * (0.55 + Math.random() * 0.55),
-    dx:    (Math.random() < 0.5 ? 1 : -1) * (0.04 + Math.random() * 0.07),
-    phase: Math.random() * Math.PI * 2,
-    alpha: 0.055 + Math.random() * 0.045,
+    x:     rand(-0.1, 1.1) * w,
+    baseY: h * rand(0.2, 0.8),
+    r:     Math.max(w, h) * rand(0.55, 1.1),
+    dx:    (Math.random() < 0.5 ? 1 : -1) * rand(0.04, 0.11),
+    phase: rand(0, Math.PI * 2),
+    alpha: rand(0.055, 0.10),
   }));
 }
 
-function drawCloud(ctx, cx, cy, r) {
-  const blobs = [
-    [0,          r * 0.12,  r * 1.00, r * 0.52],
-    [-r * 0.42, -r * 0.05,  r * 0.65, r * 0.56],
-    [ r * 0.42, -r * 0.05,  r * 0.65, r * 0.56],
-    [-r * 0.20, -r * 0.30,  r * 0.52, r * 0.48],
-    [ r * 0.22, -r * 0.28,  r * 0.48, r * 0.44],
-  ];
-  for (const [dx, dy, rx, ry] of blobs) {
-    const x = cx + dx, y = cy + dy;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
-    g.addColorStop(0,    'rgba(210,220,235,0.38)');
-    g.addColorStop(0.50, 'rgba(210,220,235,0.22)');
-    g.addColorStop(1,    'rgba(210,220,235,0)');
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+function drawHaze(ctx, haze, w, h, t, fr) {
+  for (const f of haze) {
+    f.x += f.dx * fr;
+    if (f.x > w + f.r) f.x = -f.r;
+    if (f.x < -f.r)    f.x =  w + f.r;
+    const fy = f.baseY + Math.sin(t * 0.004 + f.phase) * h * 0.18;
+    const g  = ctx.createRadialGradient(f.x, fy, 0, f.x, fy, f.r);
+    g.addColorStop(0, `rgba(255,255,255,${f.alpha})`);
+    g.addColorStop(1,  'rgba(255,255,255,0)');
     ctx.fillStyle = g;
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(f.x, fy, f.r, 0, Math.PI * 2); ctx.fill();
   }
 }
 
-function makeCloudClusters(w, h) {
-  return Array.from({ length: 3 }, (_, i) => ({
-    x:      (w / 3) * i + (Math.random() - 0.3) * (w / 3),
-    y:      h * 0.5 + (Math.random() - 0.5) * h * 0.15,
-    speed:  0.06 + Math.random() * 0.10,
-    clouds: Array.from({ length: 3 + Math.floor(Math.random() * 3) }, () => ({
-      dx: (Math.random() - 0.5) * 90,
-      dy: (Math.random() - 0.5) * h * 0.35,
-      r:  16 + Math.random() * 22,
-    })),
+// ─── clouds ──────────────────────────────────────────────────────────────────
+
+// One puffy cumulus: a union of circles with a flat-ish base, lit from
+// above (bright top, cool grey belly) so it reads on light and dark bars.
+function makeCloud(r) {
+  const n = 4 + Math.floor(Math.random() * 3);
+  const puffs = [];
+  for (let i = 0; i < n; i++) {
+    const u = n === 1 ? 0.5 : i / (n - 1);
+    const pr = r * (0.42 + Math.sin(u * Math.PI) * 0.45) * rand(0.85, 1.1);
+    puffs.push({ dx: (u - 0.5) * r * 2.6, dy: -pr * 0.55 + r * 0.25, r: pr });
+  }
+  return { r, puffs };
+}
+
+function drawCloud(ctx, cx, cy, cloud, tone) {
+  const { r, puffs } = cloud;
+  const top = cy - r * 1.1, bot = cy + r * 0.45;
+  const g = ctx.createLinearGradient(0, top, 0, bot);
+  g.addColorStop(0, tone.top);
+  g.addColorStop(1, tone.bottom);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (const p of puffs) {
+    ctx.moveTo(cx + p.dx + p.r, cy + p.dy);
+    ctx.arc(cx + p.dx, cy + p.dy, p.r, 0, Math.PI * 2);
+  }
+  // Flat base so the puffs join into one cloud
+  ctx.rect(cx + puffs[0].dx, cy - r * 0.1, puffs[puffs.length - 1].dx - puffs[0].dx, r * 0.45);
+  ctx.fill();
+}
+
+const CLOUD_TONES = {
+  white: { top: 'rgba(255,255,255,0.95)', bottom: 'rgba(192,204,222,0.92)' },
+  grey:  { top: 'rgba(196,202,214,0.80)', bottom: 'rgba(120,128,148,0.82)' }, // night clouds
+  // Overcast deck: translucent so the bar's text stays readable through it
+  deckBack:  { top: 'rgba(238,241,247,0.55)', bottom: 'rgba(170,178,196,0.50)' },
+  deckMid:   { top: 'rgba(210,215,226,0.50)', bottom: 'rgba(138,146,166,0.48)' },
+  deckFront: { top: 'rgba(186,192,206,0.42)', bottom: 'rgba(110,118,140,0.40)' },
+};
+
+// Partly cloudy: a few separate clouds drifting past the sun or moon.
+function makePartlyClouds(w, h) {
+  const n = Math.max(3, Math.round(w / 260));
+  return Array.from({ length: n }, (_, i) => ({
+    x: (w / n) * (i + rand(0.1, 0.9)),
+    y: h * rand(0.42, 0.62),
+    speed: rand(0.10, 0.22),
+    cloud: makeCloud(h * rand(0.22, 0.32)),
   }));
 }
+
+// Overcast: a continuous deck of clouds in three layers, darker and faster
+// toward the front, so the sky visibly rolls by.
+function makeCloudDeck(w, h) {
+  const layers = [
+    { tone: CLOUD_TONES.deckBack,  y: 0.18, r: 0.28, speed: 0.06 },
+    { tone: CLOUD_TONES.deckMid,   y: 0.34, r: 0.26, speed: 0.11 },
+    { tone: CLOUD_TONES.deckFront, y: 0.52, r: 0.22, speed: 0.18 },
+  ];
+  return layers.map((L) => {
+    const spacing = h * L.r * 2.4;
+    const count = Math.ceil(w / spacing) + 2;
+    return {
+      ...L,
+      period: count * spacing,
+      clouds: Array.from({ length: count }, (_, i) => ({
+        x: i * spacing + rand(-0.2, 0.2) * spacing,
+        y: h * (L.y + rand(-0.06, 0.06)),
+        cloud: makeCloud(h * L.r * rand(0.85, 1.15)),
+      })),
+    };
+  });
+}
+
+// ─── fog ─────────────────────────────────────────────────────────────────────
+
+// Long, low mist bands sliding sideways at different speeds; pale and
+// grey bands alternate so the movement shows on any bar colour.
+function makeFogBands(w, h) {
+  return Array.from({ length: 9 }, (_, i) => ({
+    x:  rand(-0.3, 1.0) * w,
+    y:  h * (0.15 + (i / 8) * 0.75) + rand(-0.06, 0.06) * h,
+    bw: w * rand(0.35, 0.7),
+    bh: h * rand(0.35, 0.6),
+    dx: (i % 2 ? 1 : -1) * rand(0.10, 0.28),
+    a:  rand(0.35, 0.6),
+    pale: i % 3 !== 2,
+    phase: rand(0, Math.PI * 2),
+  }));
+}
+
+// ─── precipitation ──────────────────────────────────────────────────────────
 
 const SIN_A = Math.sin(Math.PI / 10);
 const COS_A = Math.cos(Math.PI / 10);
 
-function makeParticles(kind, intensity, w, h) {
-  if (kind === 'drizzle') {
-    const count = [14, 22, 32][intensity - 1];
-    return Array.from({ length: count }, () => ({
-      x: Math.random() * w, y: Math.random() * h,
-      len: 5 + Math.random() * (4 + intensity * 2),
-      speed: 2 + Math.random() * (1 + intensity),
-      alpha: 0.25 + Math.random() * 0.25,
-    }));
-  }
-  if (kind === 'rain') {
-    const count = [24, 38, 50][intensity - 1];
-    return Array.from({ length: count }, () => ({
-      x: Math.random() * w, y: Math.random() * h,
-      len: 8 + Math.random() * (6 + intensity * 3),
-      speed: 4 + Math.random() * (2 + intensity * 2),
-      alpha: 0.30 + Math.random() * 0.30,
-    }));
-  }
-  if (kind === 'heavy-rain' || kind === 'storm') {
-    return Array.from({ length: 58 }, () => ({
-      x: Math.random() * w, y: Math.random() * h,
-      len: 14 + Math.random() * 14, speed: 9 + Math.random() * 5,
-      alpha: 0.40 + Math.random() * 0.40,
-    }));
-  }
-  if (kind === 'snow') {
-    const count = [16, 28, 46][intensity - 1];
-    const spd   = [0.35, 0.65, 1.10][intensity - 1];
-    const rMax  = [1.8,  2.5,  3.2][intensity - 1];
-    return Array.from({ length: count }, () => ({
-      x: Math.random() * w, y: Math.random() * h,
-      r: 0.8 + Math.random() * rMax,
-      speed: spd * (0.7 + Math.random() * 0.7),
-      phase: Math.random() * Math.PI * 2,
-      alpha: 0.45 + Math.random() * 0.45,
-    }));
-  }
-  return [];
+function makeRain(kind, intensity, w, h) {
+  const area = Math.max(0.5, w / 700);
+  const spec = {
+    drizzle:      { n: [22, 32, 44][intensity - 1], len: [4, 7],   v: [2.2, 3.6],  a: [0.60, 0.90], lw: 1.2 },
+    rain:         { n: [26, 40, 54][intensity - 1], len: [8, 15],  v: [4.5, 8],    a: [0.55, 0.85], lw: 1.3 },
+    'heavy-rain': { n: 62,                          len: [14, 26], v: [9, 14],     a: [0.45, 0.80], lw: 1.5 },
+    storm:        { n: 62,                          len: [14, 26], v: [9, 14],     a: [0.45, 0.80], lw: 1.5 },
+  }[kind];
+  if (!spec) return null;
+  const s = h / 48; // drops scale with the bar height
+  return {
+    lw: spec.lw * Math.max(1, s * 0.8),
+    drops: Array.from({ length: Math.round(spec.n * area) }, () => ({
+      x: rand(0, w), y: rand(0, h),
+      len: rand(...spec.len) * s, speed: rand(...spec.v) * s, alpha: rand(...spec.a),
+    })),
+    splashes: [],
+    splashChance: kind === 'drizzle' ? 0.15 : 0.6,
+  };
 }
+
+// Snow in three depth layers: far flakes small, faint and slow; near flakes
+// big, soft and quick.
+function makeSnow(intensity, w, h) {
+  const area = Math.max(0.5, w / 700);
+  const mult = [0.6, 1, 1.6][intensity - 1];
+  const spd  = [0.6, 1, 1.5][intensity - 1];
+  const s    = h / 48;
+  const layer = (n, r0, r1, v0, v1, a0, a1, z) => Array.from({ length: Math.round(n * mult * area) }, () => ({
+    x: rand(0, w), y: rand(0, h), r: rand(r0, r1) * s, v: rand(v0, v1) * spd * s,
+    a: rand(a0, a1), sway: rand(3, 9) * z * s, freq: rand(0.012, 0.03), phase: rand(0, Math.PI * 2), z,
+  }));
+  return [
+    ...layer(18, 0.5, 0.9, 0.18, 0.30, 0.35, 0.55, 0.5),
+    ...layer(14, 1.0, 1.7, 0.30, 0.50, 0.60, 0.85, 0.8),
+    ...layer(6,  2.0, 3.2, 0.50, 0.80, 0.80, 0.95, 1.2),
+  ];
+}
+
+// A forked lightning bolt from the top of the bar to the bottom.
+function makeBolt(w, h) {
+  const pts = [];
+  let x = rand(0.15, 0.85) * w, y = -2;
+  pts.push([x, y]);
+  while (y < h) {
+    y += rand(0.10, 0.22) * h;
+    x += rand(-0.07, 0.07) * h * 2;
+    pts.push([x, Math.min(y, h + 2)]);
+  }
+  const from = 1 + Math.floor(Math.random() * Math.max(1, pts.length - 3));
+  const branch = [pts[from]];
+  let [bx, by] = pts[from];
+  const dir = Math.random() < 0.5 ? -1 : 1;
+  for (let i = 0; i < 3; i++) {
+    bx += dir * rand(0.08, 0.2) * h; by += rand(0.1, 0.18) * h;
+    branch.push([bx, by]);
+  }
+  return { pts, branch, life: 1 };
+}
+
+function strokePath(ctx, pts) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+// ─── component ───────────────────────────────────────────────────────────────
 
 export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
   const canvasRef = useRef(null);
@@ -237,22 +266,126 @@ export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-
-    let animId, flashAlpha = 0, t = 0, w = 0, h = 0, k = 1;
     const pace = framePacer();
-    let particles = [], fogLayers = [], cloudClusters = [], stars = [];
+    const sprites = { star: glowSprite([255, 255, 255], 32), flake: glowSprite([255, 255, 255], 32), bolt: glowSprite([235, 235, 255]) };
+
+    let animId, t = 0, w = 0, h = 0, k = 1;
+    let flash = 0, flashes = 0, bolt = null;
+    let haze = [], stars = [], partly = [], deck = [], fog = [], rain = null, snow = [];
 
     function resize() {
       ({ w, h, k } = fitCanvas(canvas));
-      particles     = makeParticles(kind, intensity, w, h);
-      fogLayers     = makeFogLayers(w, h);
-      cloudClusters = kind === 'partly' ? makeCloudClusters(w, h) : [];
-      stars         = kind === 'clear'  ? makeStars(w, h)         : [];
+      haze   = makeHaze(w, h);
+      stars  = kind === 'clear' || kind === 'partly' ? makeStars(w, h, Math.round(48 * Math.max(0.5, w / 700))) : [];
+      partly = kind === 'partly'   ? makePartlyClouds(w, h) : [];
+      deck   = kind === 'overcast' ? makeCloudDeck(w, h)    : [];
+      fog    = kind === 'fog'      ? makeFogBands(w, h)     : [];
+      rain   = makeRain(kind, intensity, w, h);
+      snow   = kind === 'snow'     ? makeSnow(intensity, w, h) : [];
     }
 
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(canvas.parentElement || canvas);
+
+    // Sun by day, moon and stars by night (clear and partly cloudy).
+    function drawSky() {
+      const night = isNighttime(sunrise, sunset, testNight);
+      const r = h * 0.28;
+      if (night) {
+        drawStars(ctx, stars, t, sprites.star);
+        const pos = getMoonNightPosition(sunrise, sunset, w, h, testNight);
+        drawMoon(ctx, pos.x, pos.y, r, moonPhase, pos.brightness);
+      } else {
+        const pos = getSunPosition(sunrise, sunset, w, h);
+        drawSun(ctx, pos.x, pos.y, r, t, pos.brightness);
+      }
+    }
+
+    function drawRain(fr) {
+      const { drops, splashes, lw } = rain;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      for (const p of drops) {
+        p.y += p.speed * COS_A * fr;
+        p.x += p.speed * SIN_A * fr;
+        if (p.y > h) {
+          if (Math.random() < rain.splashChance && splashes.length < 40) splashes.push({ x: p.x, life: 1, s: p.len * 0.25 });
+          p.y = -p.len - rand(0, h * 0.3); p.x = rand(-0.1, 1) * w;
+        }
+        if (p.x > w + p.len) p.x -= w;
+        ctx.strokeStyle = `rgba(165,195,245,${p.alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.len * SIN_A, p.y - p.len * COS_A);
+        ctx.stroke();
+      }
+      // Splashes: two short droplet arcs flicking up and out of the impact
+      ctx.lineWidth = Math.max(0.8, lw * 0.7);
+      for (let i = splashes.length - 1; i >= 0; i--) {
+        const sp = splashes[i];
+        sp.life -= 0.08 * fr;
+        if (sp.life <= 0) { splashes.splice(i, 1); continue; }
+        const age = 1 - sp.life;
+        const spread = sp.s * (0.5 + age * 1.6);
+        const lift = Math.sin(age * Math.PI) * sp.s * 1.4;
+        ctx.strokeStyle = `rgba(160,190,240,${(sp.life * 0.85).toFixed(2)})`;
+        ctx.beginPath();
+        for (const d of [-1, 1]) {
+          ctx.moveTo(sp.x + d * spread * 0.25, h - 1);
+          ctx.quadraticCurveTo(sp.x + d * spread * 0.7, h - 1 - lift * 1.3, sp.x + d * spread, h - 1 - lift * 0.4);
+        }
+        ctx.stroke();
+      }
+    }
+
+    function drawSnow(fr) {
+      for (const f of snow) {
+        f.y += f.v * fr;
+        if (f.y > h + f.r * 3) { f.y = -f.r * 3; f.x = rand(0, w); }
+        const x = f.x + Math.sin(t * f.freq + f.phase) * f.sway;
+        if (f.r >= 1.2) {
+          const g = f.r * 2.2;
+          ctx.globalAlpha = f.a * 0.7;
+          ctx.drawImage(sprites.flake, x - g, f.y - g, g * 2, g * 2);
+          ctx.globalAlpha = 1;
+        }
+        // Solid white core with a faint cool rim, so flakes show on light
+        // bars as well as dark ones
+        const cr = f.r >= 1.2 ? f.r * 0.7 : f.r;
+        ctx.beginPath(); ctx.arc(x, f.y, cr, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${f.a})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(120,140,178,${(f.a * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      }
+    }
+
+    function drawStorm(fr) {
+      // A strike: a bolt and a double flicker of light, every few seconds
+      if (!bolt && Math.random() < 0.004 * fr) { bolt = makeBolt(w, h); flash = 0.38; flashes = 1; }
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(240,240,255,${flash.toFixed(2)})`;
+        ctx.fillRect(0, 0, w, h);
+        flash = Math.max(0, flash - 0.05 * fr);
+        if (flash === 0 && flashes === 1 && Math.random() < 0.7) { flash = 0.26; flashes = 2; }
+      }
+      if (bolt) {
+        const a = Math.max(0, bolt.life);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(190,200,255,${(a * 0.35).toFixed(2)})`;
+        ctx.lineWidth = Math.max(3, h * 0.10);
+        strokePath(ctx, bolt.pts);
+        ctx.strokeStyle = `rgba(255,255,240,${a.toFixed(2)})`;
+        ctx.lineWidth = Math.max(1.2, h * 0.03);
+        strokePath(ctx, bolt.pts);
+        ctx.lineWidth = Math.max(0.8, h * 0.018);
+        strokePath(ctx, bolt.branch);
+        bolt.life -= 0.06 * fr;
+        if (bolt.life <= 0) bolt = null;
+      }
+    }
 
     function draw() {
       const fr = pace();
@@ -260,84 +393,55 @@ export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
       ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      // Fog background — slow drifting blobs, all conditions
-      for (const f of fogLayers) {
-        f.x += f.dx * fr;
-        if (f.x > w + f.r) f.x = -f.r;
-        if (f.x < -f.r)    f.x =  w + f.r;
-        const fy = f.baseY + Math.sin(t * 0.004 + f.phase) * h * 0.18;
-        const g  = ctx.createRadialGradient(f.x, fy, 0, f.x, fy, f.r);
-        g.addColorStop(0, `rgba(255,255,255,${f.alpha})`);
-        g.addColorStop(1,  'rgba(255,255,255,0)');
-        ctx.beginPath();
-        ctx.arc(f.x, fy, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = g;
-        ctx.fill();
-      }
+      drawHaze(ctx, haze, w, h, t, fr);
 
       if (kind === 'clear') {
-        const night = testNight != null ? testNight : isNighttime(sunrise, sunset);
-        const r = h * 0.28;
-        if (night) {
-          // Stars behind the moon
-          for (const s of stars) {
-            const a = s.alpha * (0.65 + 0.35 * Math.sin(t * 0.025 + s.phase));
-            ctx.beginPath();
-            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`;
-            ctx.fill();
-          }
-          const pos = testNight != null
-            ? { x: w * 0.07 + w * 0.86 * 0.5, y: h * (0.88 - 0.60), brightness: 1.0 }
-            : getMoonNightPosition(sunrise, sunset, w, h);
-          drawMoon(ctx, pos.x, pos.y, r, moonPhase, pos.brightness);
-        } else {
-          const pos = getSunPosition(sunrise, sunset, w, h);
-          drawSun(ctx, pos.x, pos.y, r, t, pos.brightness);
-        }
+        drawSky();
 
       } else if (kind === 'partly') {
-        for (const cluster of cloudClusters) {
-          cluster.x += cluster.speed * fr;
-          if (cluster.x - 120 > w) cluster.x = -120;
-          for (const c of cluster.clouds) {
-            drawCloud(ctx, cluster.x + c.dx, cluster.y + c.dy, c.r);
+        drawSky();
+        const night = isNighttime(sunrise, sunset, testNight);
+        for (const c of partly) {
+          c.x += c.speed * fr;
+          const half = c.cloud.r * 1.8;
+          if (c.x - half > w) c.x = -half;
+          drawCloud(ctx, c.x, c.y, c.cloud, night ? CLOUD_TONES.grey : CLOUD_TONES.white);
+        }
+
+      } else if (kind === 'overcast') {
+        for (const L of deck) {
+          for (const c of L.clouds) {
+            c.x += L.speed * fr;
+            if (c.x > w + c.cloud.r * 1.8) c.x -= L.period;
+            drawCloud(ctx, c.x, c.y, c.cloud, L.tone);
           }
+        }
+
+      } else if (kind === 'fog') {
+        for (const b of fog) {
+          b.x += b.dx * fr;
+          if (b.x > w + b.bw * 0.5) b.x = -b.bw * 1.5;
+          if (b.x < -b.bw * 1.5)    b.x = w + b.bw * 0.5;
+          const y = b.y + Math.sin(t * 0.006 + b.phase) * h * 0.05;
+          const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+          const c = b.pale ? '248,249,252' : '150,156,172';
+          g.addColorStop(0, `rgba(${c},${b.a})`);
+          g.addColorStop(0.6, `rgba(${c},${(b.a * 0.45).toFixed(2)})`);
+          g.addColorStop(1, `rgba(${c},0)`);
+          ctx.save();
+          ctx.translate(b.x + b.bw / 2, y);
+          ctx.scale(b.bw / 2, b.bh / 2);
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
         }
 
       } else if (kind === 'snow') {
-        const sway = [0.35, 0.55, 0.85][intensity - 1];
-        for (const p of particles) {
-          p.y += p.speed * fr;
-          p.x += Math.sin(p.y / 35 + p.phase) * sway * fr;
-          if (p.y > h + p.r) { p.y = -p.r; p.x = Math.random() * w; }
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255,255,255,${p.alpha})`;
-          ctx.fill();
-        }
+        drawSnow(fr);
 
-      } else if (kind === 'drizzle' || kind === 'rain' || kind === 'heavy-rain' || kind === 'storm') {
-        if (kind === 'storm') {
-          if (Math.random() < 0.003 * fr) flashAlpha = 0.32;
-          if (flashAlpha > 0) {
-            ctx.fillStyle = `rgba(248,248,195,${flashAlpha.toFixed(2)})`;
-            ctx.fillRect(0, 0, w, h);
-            flashAlpha = Math.max(0, flashAlpha - 0.04 * fr);
-          }
-        }
-        for (const p of particles) {
-          p.y += p.speed * COS_A * fr;
-          p.x += p.speed * SIN_A * fr;
-          if (p.y > h + p.len) { p.y = -p.len; p.x = Math.random() * w; }
-          if (p.x > w) p.x = 0;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - p.len * SIN_A, p.y - p.len * COS_A);
-          ctx.strokeStyle = `rgba(180,210,255,${p.alpha})`;
-          ctx.lineWidth = kind === 'heavy-rain' || kind === 'storm' ? 1.5 : 1;
-          ctx.stroke();
-        }
+      } else if (rain) {
+        if (kind === 'storm') drawStorm(fr);
+        drawRain(fr);
       }
 
       animId = requestAnimationFrame(draw);
@@ -345,7 +449,7 @@ export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
 
     draw();
     return () => { cancelAnimationFrame(animId); ro.disconnect(); };
-  }, [kind, intensity, moonPhase, testNight]);
+  }, [kind, intensity, moonPhase, testNight, sunrise, sunset]);
 
   return (
     <canvas

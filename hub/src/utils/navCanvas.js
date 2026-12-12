@@ -28,3 +28,20 @@ export function framePacer() {
     return f;
   };
 }
+
+// A soft round glow in one colour ([r, g, b]), drawn once and then stamped
+// with drawImage, which is far cheaper than shadowBlur on a TV stick. It
+// fades to the same colour at zero alpha: fading to transparent black would
+// leave a grey halo.
+export function glowSprite([r, g, b], size = 64) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  const grad = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0,    `rgba(${r},${g},${b},0.95)`);
+  grad.addColorStop(0.25, `rgba(${r},${g},${b},0.75)`);
+  grad.addColorStop(1,    `rgba(${r},${g},${b},0)`);
+  x.fillStyle = grad;
+  x.fillRect(0, 0, size, size);
+  return c;
+}
