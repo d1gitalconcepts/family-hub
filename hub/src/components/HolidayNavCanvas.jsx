@@ -1395,12 +1395,19 @@ export default function HolidayNavCanvas({ holiday, isTest }) {
     const ctx = canvas.getContext('2d');
     const { init, draw } = DRAW_MAP[holiday];
 
-    let animId, t = 0, state = null;
+    let animId, t = 0, state = null, w = 0, h = 0, k = 1;
 
+    // Scenes draw in CSS pixels (w x h); the backing store is k times
+    // larger so they stay sharp on high-DPI screens and on the TV, which
+    // scales the whole app up with a CSS transform (--tv-scale).
     function resize() {
-      const w = canvas.parentElement?.clientWidth  || canvas.offsetWidth  || 300;
-      const h = canvas.parentElement?.clientHeight || canvas.offsetHeight || 48;
-      canvas.width = w; canvas.height = h;
+      w = canvas.parentElement?.clientWidth  || canvas.offsetWidth  || 300;
+      h = canvas.parentElement?.clientHeight || canvas.offsetHeight || 48;
+      const shown = canvas.getBoundingClientRect().width;
+      const zoom  = shown > 0 ? shown / w : 1;
+      k = Math.min(4, Math.max(1, (window.devicePixelRatio || 1) * zoom));
+      canvas.width  = Math.round(w * k);
+      canvas.height = Math.round(h * k);
       state = init(w, h);
     }
 
@@ -1409,8 +1416,8 @@ export default function HolidayNavCanvas({ holiday, isTest }) {
     ro.observe(canvas.parentElement || canvas);
 
     function loop() {
-      const w = canvas.width, h = canvas.height;
       t++;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.clearRect(0, 0, w, h);
       if (state) draw(ctx, w, h, t, state, isTest);
       animId = requestAnimationFrame(loop);

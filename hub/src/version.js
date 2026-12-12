@@ -1,6 +1,14 @@
-export const APP_VERSION = '1.19.1';
+export const APP_VERSION = '1.20.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.20.0',
+    date: 'December 2026',
+    notes: [
+      'TV: holiday decorations (Easter eggs) now show on the TV, in a band under the header while a holiday is on',
+      'Holiday decorations are drawn at full screen resolution, so they look sharp on high-DPI screens and TVs',
+    ],
+  },
   {
     version: '1.19.1',
     date: 'December 2026',

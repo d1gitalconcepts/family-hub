@@ -4,6 +4,7 @@ import { useClock } from '../../hooks/useClock';
 import { resolveTvSettings, textSizePx } from '../../utils/tvSettings';
 import TvPageScreen from './TvPageScreen';
 import TvWeekScreen from './TvWeekScreen';
+import TvHolidayBand from './TvHolidayBand';
 
 const SCREENS = {
   tiles: TvPageScreen,
@@ -34,6 +35,7 @@ export default function TvRotator({ profile }) {
 
   return (
     <div className="tv-main" style={{ fontSize: `${textSizePx(tv.textSize)}px` }}>
+      <TvHolidayBand />
       {screens.map((sc) => {
         const Screen = SCREENS[sc.type];
         const active = sc.id === current?.id;
