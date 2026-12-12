@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-function weatherKind(code) {
+export function weatherKind(code) {
   if (code == null || code <= 1)                                                              return 'clear';
   if (code === 2)                                                                             return 'partly';
   if (code === 3)                                                                             return 'overcast';

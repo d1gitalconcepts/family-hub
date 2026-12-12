@@ -2471,9 +2471,9 @@ html.tv, html.tv * { cursor: none !important; }
   flex-direction: column;
 }
 
-/* Holiday scene band (see TvHolidayBand) — the TV's stand-in for the
-   decorated week-nav bar. */
-.tv-holiday-band {
+/* Decoration band (see TvDecorBand) — the TV's stand-in for the decorated
+   week-nav bar. Its background comes from the nav style, inline. */
+.tv-decor-band {
   position: relative;
   overflow: hidden;
   height: 44px;
