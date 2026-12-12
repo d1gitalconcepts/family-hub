@@ -1,6 +1,14 @@
-export const APP_VERSION = '1.21.0';
+export const APP_VERSION = '1.22.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.22.0',
+    date: 'December 2026',
+    notes: [
+      'TV: the decorated bar now shows on the TV too — weather, twilight and colour styles as well as holidays, following the same settings as the app',
+      'Weather and twilight bars are drawn at full screen resolution and run at the same speed on any screen',
+    ],
+  },
   {
     version: '1.21.0',
     date: 'December 2026',

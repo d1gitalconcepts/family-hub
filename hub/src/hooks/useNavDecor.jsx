@@ -1,5 +1,6 @@
 import { useConfig } from './useConfig';
-import WeatherNavCanvas, { weatherKind } from '../components/WeatherNavCanvas';
+import WeatherNavCanvas from '../components/WeatherNavCanvas';
+import { weatherKind } from '../utils/weatherKind';
 import TwilightNavCanvas from '../components/TwilightNavCanvas';
 import HolidayNavCanvas, { getActiveHoliday } from '../components/HolidayNavCanvas';
 

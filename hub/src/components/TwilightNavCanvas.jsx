@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { fitCanvas, framePacer } from '../utils/navCanvas';
 
 function getMoonPhase() {
   const KNOWN_NEW_MOON_MS = new Date('2000-01-06T18:14:00Z').getTime();
@@ -85,14 +86,12 @@ export default function TwilightNavCanvas() {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
-    let animId, t = 0;
+    let animId, t = 0, w = 0, h = 0, k = 1;
+    const pace = framePacer();
     let fogLayers = [], stars = [];
 
     function resize() {
-      const w = canvas.parentElement?.clientWidth  || canvas.offsetWidth  || 300;
-      const h = canvas.parentElement?.clientHeight || canvas.offsetHeight || 48;
-      canvas.width  = w;
-      canvas.height = h;
+      ({ w, h, k } = fitCanvas(canvas));
       fogLayers = makeFogLayers(w, h);
       stars     = makeStars(w, h);
     }
@@ -102,13 +101,14 @@ export default function TwilightNavCanvas() {
     ro.observe(canvas.parentElement || canvas);
 
     function draw() {
-      const w = canvas.width, h = canvas.height;
-      t++;
+      const fr = pace();
+      t += fr;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
       // Slow violet fog wisps
       for (const f of fogLayers) {
-        f.x += f.dx;
+        f.x += f.dx * fr;
         if (f.x > w + f.r) f.x = -f.r;
         if (f.x < -f.r)    f.x =  w + f.r;
         const fy = f.baseY + Math.sin(t * 0.004 + f.phase) * h * 0.18;

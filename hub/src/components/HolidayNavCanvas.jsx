@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { fitCanvas } from '../utils/navCanvas';
 
 // ─── date helpers ──────────────────────────────────────────────────────────────
 
@@ -1748,17 +1749,8 @@ export default function HolidayNavCanvas({ holiday, isTest }) {
 
     let animId, t = 0, state = null, w = 0, h = 0, k = 1;
 
-    // Scenes draw in CSS pixels (w x h); the backing store is k times
-    // larger so they stay sharp on high-DPI screens and on the TV, which
-    // scales the whole app up with a CSS transform (--tv-scale).
     function resize() {
-      w = canvas.parentElement?.clientWidth  || canvas.offsetWidth  || 300;
-      h = canvas.parentElement?.clientHeight || canvas.offsetHeight || 48;
-      const shown = canvas.getBoundingClientRect().width;
-      const zoom  = shown > 0 ? shown / w : 1;
-      k = Math.min(4, Math.max(1, (window.devicePixelRatio || 1) * zoom));
-      canvas.width  = Math.round(w * k);
-      canvas.height = Math.round(h * k);
+      ({ w, h, k } = fitCanvas(canvas));
       state = init(w, h);
     }
 

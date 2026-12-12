@@ -1,17 +1,6 @@
 import { useEffect, useRef } from 'react';
-
-export function weatherKind(code) {
-  if (code == null || code <= 1)                                                              return 'clear';
-  if (code === 2)                                                                             return 'partly';
-  if (code === 3)                                                                             return 'overcast';
-  if (code === 45 || code === 48)                                                             return 'fog';
-  if (code === 51 || code === 53 || code === 55)                                              return 'drizzle';
-  if (code === 65 || code === 67 || code === 82)                                              return 'heavy-rain';
-  if (code === 61 || code === 63 || code === 80 || code === 81)                               return 'rain';
-  if (code === 71 || code === 73 || code === 75 || code === 77 || code === 85 || code === 86) return 'snow';
-  if (code === 95 || code === 96 || code === 99)                                              return 'storm';
-  return 'clear';
-}
+import { fitCanvas, framePacer } from '../utils/navCanvas';
+import { weatherKind } from '../utils/weatherKind';
 
 // Returns 1 (light), 2 (moderate), or 3 (heavy) for precipitation kinds
 function weatherIntensity(code) {
@@ -249,14 +238,12 @@ export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
-    let animId, flashAlpha = 0, t = 0;
+    let animId, flashAlpha = 0, t = 0, w = 0, h = 0, k = 1;
+    const pace = framePacer();
     let particles = [], fogLayers = [], cloudClusters = [], stars = [];
 
     function resize() {
-      const w = canvas.parentElement?.clientWidth  || canvas.offsetWidth  || 300;
-      const h = canvas.parentElement?.clientHeight || canvas.offsetHeight || 48;
-      canvas.width  = w;
-      canvas.height = h;
+      ({ w, h, k } = fitCanvas(canvas));
       particles     = makeParticles(kind, intensity, w, h);
       fogLayers     = makeFogLayers(w, h);
       cloudClusters = kind === 'partly' ? makeCloudClusters(w, h) : [];
@@ -268,13 +255,14 @@ export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
     ro.observe(canvas.parentElement || canvas);
 
     function draw() {
-      const w = canvas.width, h = canvas.height;
-      t++;
+      const fr = pace();
+      t += fr;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
       // Fog background — slow drifting blobs, all conditions
       for (const f of fogLayers) {
-        f.x += f.dx;
+        f.x += f.dx * fr;
         if (f.x > w + f.r) f.x = -f.r;
         if (f.x < -f.r)    f.x =  w + f.r;
         const fy = f.baseY + Math.sin(t * 0.004 + f.phase) * h * 0.18;
@@ -310,7 +298,7 @@ export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
 
       } else if (kind === 'partly') {
         for (const cluster of cloudClusters) {
-          cluster.x += cluster.speed;
+          cluster.x += cluster.speed * fr;
           if (cluster.x - 120 > w) cluster.x = -120;
           for (const c of cluster.clouds) {
             drawCloud(ctx, cluster.x + c.dx, cluster.y + c.dy, c.r);
@@ -320,8 +308,8 @@ export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
       } else if (kind === 'snow') {
         const sway = [0.35, 0.55, 0.85][intensity - 1];
         for (const p of particles) {
-          p.y += p.speed;
-          p.x += Math.sin(p.y / 35 + p.phase) * sway;
+          p.y += p.speed * fr;
+          p.x += Math.sin(p.y / 35 + p.phase) * sway * fr;
           if (p.y > h + p.r) { p.y = -p.r; p.x = Math.random() * w; }
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -331,16 +319,16 @@ export default function WeatherNavCanvas({ code, sunrise, sunset, testNight }) {
 
       } else if (kind === 'drizzle' || kind === 'rain' || kind === 'heavy-rain' || kind === 'storm') {
         if (kind === 'storm') {
-          if (Math.random() < 0.003) flashAlpha = 0.32;
+          if (Math.random() < 0.003 * fr) flashAlpha = 0.32;
           if (flashAlpha > 0) {
             ctx.fillStyle = `rgba(248,248,195,${flashAlpha.toFixed(2)})`;
             ctx.fillRect(0, 0, w, h);
-            flashAlpha = Math.max(0, flashAlpha - 0.04);
+            flashAlpha = Math.max(0, flashAlpha - 0.04 * fr);
           }
         }
         for (const p of particles) {
-          p.y += p.speed * COS_A;
-          p.x += p.speed * SIN_A;
+          p.y += p.speed * COS_A * fr;
+          p.x += p.speed * SIN_A * fr;
           if (p.y > h + p.len) { p.y = -p.len; p.x = Math.random() * w; }
           if (p.x > w) p.x = 0;
           ctx.beginPath();
