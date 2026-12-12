@@ -1,6 +1,15 @@
-export const APP_VERSION = '1.20.0';
+export const APP_VERSION = '1.21.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.21.0',
+    date: 'December 2026',
+    notes: [
+      'Christmas decoration redrawn: layered trees with twinkling lights, a gold garland and a glowing star, three layers of falling snow and a snow bank',
+      'Christmas presents now look like boxes (lid, shading, bow) and pop in with a bounce as Christmas gets closer',
+      'In the evening, Santa\'s sleigh sometimes flies across the bar',
+    ],
+  },
   {
     version: '1.20.0',
     date: 'December 2026',

@@ -197,25 +197,6 @@ function turkey(ctx, cx, cy, r) {
   ctx.beginPath(); ctx.moveTo(cx+r*0.18,cy+r*0.62); ctx.lineTo(cx+r*0.18,cy+r); ctx.stroke();
 }
 
-function drawTree(ctx, cx, cy, h) {
-  const w = h * 0.65;
-  ctx.fillStyle = 'rgba(25,110,40,0.88)';
-  for (const [top, bot, hw] of [[cy-h,cy-h*0.55,w],[cy-h*0.65,cy-h*0.25,w*1.3],[cy-h*0.35,cy+h*0.05,w*1.6]]) {
-    ctx.beginPath(); ctx.moveTo(cx,top); ctx.lineTo(cx+hw,bot); ctx.lineTo(cx-hw,bot); ctx.closePath(); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(100,60,20,0.85)'; ctx.fillRect(cx - w*0.12, cy, w*0.24, h*0.22);
-  const sr = h * 0.08;
-  ctx.fillStyle = 'rgba(255,230,60,0.95)';
-  ctx.save(); ctx.translate(cx, cy - h - sr*0.5);
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = (i/10)*Math.PI*2 - Math.PI/2;
-    const r2 = i % 2 === 0 ? sr : sr * 0.42;
-    i === 0 ? ctx.moveTo(Math.cos(a)*r2, Math.sin(a)*r2) : ctx.lineTo(Math.cos(a)*r2, Math.sin(a)*r2);
-  }
-  ctx.closePath(); ctx.fill(); ctx.restore();
-}
-
 function fireworkBurst(ctx, cx, cy, r, progress, hue) {
   const alpha = Math.max(0, 1 - progress * 1.2);
   const sparkLen = r * progress;
@@ -434,42 +415,323 @@ function drawHalloween(ctx, w, h, t, s) {
 }
 
 // ─── Christmas ────────────────────────────────────────────────────────────────
+//
+// Animation runs on real time (seconds), not frames, so it moves at the same
+// speed on a 60Hz TV and a 120Hz laptop. Glows come from small pre-rendered
+// sprites instead of shadowBlur, which keeps it cheap on TV sticks.
 
-function drawPresent(ctx, cx, cy, w2, h2, boxCol, ribbonCol) {
-  // Box body
-  ctx.fillStyle = boxCol;
-  ctx.beginPath(); ctx.roundRect(cx-w2,cy-h2,w2*2,h2*2,w2*0.12); ctx.fill();
-  // Ribbon vertical
+const XMAS_LIGHT_COLS = ['#ff4b4b', '#ffd23f', '#4fc3ff', '#5dff8a', '#ff7ae0', '#ffa94d'];
+
+// A soft round glow in one colour ([r, g, b]). It fades to that same colour
+// at zero alpha: fading to transparent black would leave a grey halo.
+function glowSprite([r, g, b], size = 64) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  const grad = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0,    `rgba(${r},${g},${b},0.95)`);
+  grad.addColorStop(0.25, `rgba(${r},${g},${b},0.75)`);
+  grad.addColorStop(1,    `rgba(${r},${g},${b},0)`);
+  x.fillStyle = grad;
+  x.fillRect(0, 0, size, size);
+  return c;
+}
+
+function hexRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function easeOutBack(x) {
+  const c1 = 1.70158, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+// Tree geometry: tiers of drooping, scalloped boughs. Returns the tier
+// outlines plus the bough tips, where the lights hang.
+function buildTree(cx, baseY, th) {
+  const tiers = [];
+  const tips = [];
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    const f0 = i / n, f1 = (i + 1) / n;
+    const top = baseY - th + th * f0 * 0.82;
+    const bot = baseY - th + th * (0.30 + f1 * 0.62);
+    const hw  = th * (0.20 + f1 * 0.36);
+    const scallops = 3 + i;
+    const pts = [];
+    for (let j = 0; j <= scallops; j++) {
+      const x = cx - hw + (2 * hw * j) / scallops;
+      pts.push([x, bot]);
+      if (j > 0 && j < scallops) tips.push({ x, y: bot - th * 0.015, tier: i });
+    }
+    tips.push({ x: cx - hw * 0.92, y: bot - th * 0.03, tier: i });
+    tips.push({ x: cx + hw * 0.92, y: bot - th * 0.03, tier: i });
+    tiers.push({ top, bot, hw, pts, scallop: (2 * hw) / scallops });
+  }
+  return { cx, baseY, th, tiers, tips };
+}
+
+function drawXmasTree(ctx, tree, time, sprites, lights) {
+  const { cx, baseY, th, tiers } = tree;
+  // Trunk
+  ctx.fillStyle = '#5a3417';
+  ctx.fillRect(cx - th * 0.05, baseY - th * 0.08, th * 0.10, th * 0.12);
+
+  // Boughs, back to front (bottom tier first so upper tiers overlap)
+  for (let i = tiers.length - 1; i >= 0; i--) {
+    const t = tiers[i];
+    const grad = ctx.createLinearGradient(cx - t.hw, 0, cx + t.hw, 0);
+    grad.addColorStop(0, '#2f9a4a');
+    grad.addColorStop(0.45, '#1d7a36');
+    grad.addColorStop(1, '#0f4d22');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(cx, t.top);
+    ctx.quadraticCurveTo(cx + t.hw * 0.35, t.top + (t.bot - t.top) * 0.45, t.pts[t.pts.length - 1][0], t.bot);
+    for (let j = t.pts.length - 1; j > 0; j--) {
+      const [x1, y1] = t.pts[j], [x0] = t.pts[j - 1];
+      ctx.quadraticCurveTo((x1 + x0) / 2, y1 - t.scallop * 0.35, x0, y1);
+    }
+    ctx.quadraticCurveTo(cx - t.hw * 0.35, t.top + (t.bot - t.top) * 0.45, cx, t.top);
+    ctx.closePath();
+    ctx.fill();
+    // Snow dusting along the top edge of each bough
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = Math.max(1, th * 0.018);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let j = 1; j < t.pts.length; j++) {
+      const [x1, y1] = t.pts[j - 1], [x2] = t.pts[j];
+      if (j % 2) { ctx.moveTo(x1 + t.scallop * 0.15, y1 - t.scallop * 0.18); ctx.quadraticCurveTo((x1 + x2) / 2, y1 - t.scallop * 0.4, x2 - t.scallop * 0.15, y1 - t.scallop * 0.18); }
+    }
+    ctx.stroke();
+  }
+
+  // Gold garland: a sagging bead chain across the two middle tiers
+  ctx.fillStyle = 'rgba(255,214,90,0.9)';
+  for (const ti of [1, 2]) {
+    const t = tiers[ti];
+    const y0 = t.top + (t.bot - t.top) * 0.55;
+    const hw = t.hw * 0.62;
+    const beads = 10 + ti * 3;
+    for (let b = 0; b <= beads; b++) {
+      const u = b / beads;
+      const x = cx - hw + 2 * hw * u;
+      const y = y0 + Math.sin(u * Math.PI) * th * 0.06 - (u - 0.5) * th * 0.05;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(0.6, th * 0.009), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Twinkling lights: a soft glow plus a bright bulb
+  for (const L of lights) {
+    const tw = 0.5 + 0.5 * Math.sin(time * L.speed + L.phase);
+    const a = 0.35 + 0.65 * tw;
+    const gr = th * 0.09 * (0.8 + 0.4 * tw);
+    ctx.globalAlpha = a * 0.85;
+    ctx.drawImage(sprites[L.col], L.x - gr, L.y - gr, gr * 2, gr * 2);
+    ctx.globalAlpha = 0.6 + 0.4 * tw;
+    ctx.fillStyle = XMAS_LIGHT_COLS[L.col];
+    ctx.beginPath(); ctx.arc(L.x, L.y, Math.max(0.9, th * 0.016), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Star: pulsing glow, slow rotating sparkle, then the star itself
+  const sy = tiers[0].top - th * 0.015;
+  const sr = th * 0.085;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
+  const gr = sr * (2.6 + pulse * 0.8);
+  ctx.globalAlpha = 0.55 + pulse * 0.35;
+  ctx.drawImage(sprites.star, cx - gr, sy - gr, gr * 2, gr * 2);
+  ctx.globalAlpha = 0.35 + pulse * 0.35;
+  ctx.save(); ctx.translate(cx, sy); ctx.rotate(time * 0.4);
+  ctx.strokeStyle = 'rgba(255,245,200,0.9)'; ctx.lineWidth = Math.max(0.8, sr * 0.08);
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    ctx.moveTo(Math.cos(a) * sr * 0.6, Math.sin(a) * sr * 0.6);
+    ctx.lineTo(Math.cos(a) * sr * (1.9 + pulse * 0.4), Math.sin(a) * sr * (1.9 + pulse * 0.4));
+  }
+  ctx.stroke(); ctx.restore();
+  ctx.globalAlpha = 1;
+  ctx.save(); ctx.translate(cx, sy);
+  const sg = ctx.createLinearGradient(0, -sr, 0, sr);
+  sg.addColorStop(0, '#fff6b0'); sg.addColorStop(1, '#f0b400');
+  ctx.fillStyle = sg;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const r2 = i % 2 === 0 ? sr : sr * 0.45;
+    i === 0 ? ctx.moveTo(Math.cos(a) * r2, Math.sin(a) * r2) : ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+  }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v * f)));
+  return `rgb(${c((n >> 16) & 255)},${c((n >> 8) & 255)},${c(n & 255)})`;
+}
+
+// A present standing on baseY, drawn with a lit front, a shaded side and
+// a lid, so it reads as a box rather than a flat square.
+function drawXmasPresent(ctx, cx, baseY, w2, h2, boxCol, ribbonCol, scale) {
+  if (scale <= 0) return;
+  ctx.save();
+  ctx.translate(cx, baseY);
+  ctx.scale(scale, scale);
+  const side = w2 * 0.28;
+  const lidH = h2 * 0.22;
+  // Side face
+  ctx.fillStyle = shade(boxCol, 0.62);
+  ctx.beginPath();
+  ctx.moveTo(w2, 0); ctx.lineTo(w2 + side, -side * 0.6);
+  ctx.lineTo(w2 + side, -h2 * 2 - side * 0.6); ctx.lineTo(w2, -h2 * 2); ctx.closePath(); ctx.fill();
+  // Front face with a soft vertical light
+  const fg = ctx.createLinearGradient(-w2, 0, w2, 0);
+  fg.addColorStop(0, shade(boxCol, 1.18)); fg.addColorStop(1, shade(boxCol, 0.9));
+  ctx.fillStyle = fg;
+  ctx.fillRect(-w2, -h2 * 2, w2 * 2, h2 * 2);
+  // Lid (slightly wider, with its own top face)
+  ctx.fillStyle = shade(boxCol, 1.3);
+  ctx.beginPath();
+  ctx.moveTo(-w2 * 1.06, -h2 * 2 - lidH * 0.1); ctx.lineTo(-w2 * 1.06 + side, -h2 * 2 - lidH * 0.1 - side * 0.6);
+  ctx.lineTo(w2 * 1.06 + side, -h2 * 2 - lidH * 0.1 - side * 0.6); ctx.lineTo(w2 * 1.06, -h2 * 2 - lidH * 0.1); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = shade(boxCol, 1.05);
+  ctx.fillRect(-w2 * 1.06, -h2 * 2 - lidH * 0.1, w2 * 2.12, lidH);
+  // Ribbons
   ctx.fillStyle = ribbonCol;
-  ctx.fillRect(cx-w2*0.1,cy-h2,w2*0.2,h2*2);
-  // Ribbon horizontal
-  ctx.fillRect(cx-w2,cy-h2*0.14,w2*2,h2*0.28);
-  // Bow loops
-  ctx.beginPath(); ctx.ellipse(cx-w2*0.3,cy-h2-h2*0.35,w2*0.3,h2*0.35,-0.4,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(cx+w2*0.3,cy-h2-h2*0.35,w2*0.3,h2*0.35, 0.4,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx,cy-h2,h2*0.2,0,Math.PI*2); ctx.fill();
+  ctx.fillRect(-w2 * 0.13, -h2 * 2 - lidH * 0.1, w2 * 0.26, h2 * 2 + lidH * 0.1);
+  ctx.fillStyle = shade(ribbonCol, 0.75);
+  ctx.beginPath();
+  ctx.moveTo(w2, -h2 * 1.1); ctx.lineTo(w2 + side, -h2 * 1.1 - side * 0.6);
+  ctx.lineTo(w2 + side, -h2 * 0.86 - side * 0.6); ctx.lineTo(w2, -h2 * 0.86); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = ribbonCol;
+  ctx.fillRect(-w2, -h2 * 1.1, w2 * 2, h2 * 0.24);
+  // Bow: two loops with a highlight, a knot, two tails
+  const by = -h2 * 2 - lidH * 0.1 - side * 0.3;
+  for (const d of [-1, 1]) {
+    ctx.fillStyle = ribbonCol;
+    ctx.beginPath(); ctx.ellipse(d * w2 * 0.34, by - h2 * 0.26, w2 * 0.34, h2 * 0.24, d * -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.ellipse(d * w2 * 0.38, by - h2 * 0.34, w2 * 0.14, h2 * 0.08, d * -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = shade(ribbonCol, 0.8);
+    ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(d * w2 * 0.38, by + h2 * 0.42); ctx.lineTo(d * w2 * 0.22, by + h2 * 0.46); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = shade(ribbonCol, 0.9);
+  ctx.beginPath(); ctx.arc(0, by - h2 * 0.04, h2 * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// Santa's sleigh and two reindeer in silhouette, flying right-to-left.
+// `ink` is the silhouette colour; `glow` false skips the nose, for the
+// pale outline passes.
+function drawSleigh(ctx, x, y, s, time, sprites, ink = 'rgba(28,24,48,0.88)', glow = true) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = ink;
+  ctx.lineCap = 'round';
+  const stride = Math.sin(time * 9);
+  // Reindeer (front one leads at the far left)
+  for (let r = 0; r < 2; r++) {
+    const rx = -s * (2.3 + r * 1.25), ry = Math.sin(time * 4 + r) * s * 0.06;
+    ctx.beginPath(); ctx.ellipse(rx, ry, s * 0.42, s * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = s * 0.1;
+    ctx.beginPath(); ctx.moveTo(rx - s * 0.32, ry - s * 0.05); ctx.lineTo(rx - s * 0.52, ry - s * 0.32); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(rx - s * 0.62, ry - s * 0.36, s * 0.14, s * 0.08, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = s * 0.05;
+    ctx.beginPath();
+    ctx.moveTo(rx - s * 0.5, ry - s * 0.42); ctx.lineTo(rx - s * 0.42, ry - s * 0.66); ctx.lineTo(rx - s * 0.32, ry - s * 0.72);
+    ctx.moveTo(rx - s * 0.44, ry - s * 0.6); ctx.lineTo(rx - s * 0.56, ry - s * 0.7);
+    ctx.stroke();
+    ctx.lineWidth = s * 0.07;
+    const sw = (r % 2 ? -stride : stride) * s * 0.16;
+    ctx.beginPath();
+    ctx.moveTo(rx - s * 0.25, ry + s * 0.1); ctx.lineTo(rx - s * 0.32 - sw, ry + s * 0.42);
+    ctx.moveTo(rx + s * 0.28, ry + s * 0.1); ctx.lineTo(rx + s * 0.34 + sw, ry + s * 0.42);
+    ctx.stroke();
+    if (r === 0 && glow) {
+      // Rudolph's nose
+      const nx = rx - s * 0.75, ny = ry - s * 0.36, g = s * 0.35;
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 5);
+      ctx.drawImage(sprites.nose, nx - g, ny - g, g * 2, g * 2);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ff3b3b';
+      ctx.beginPath(); ctx.arc(nx, ny, s * 0.06, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ink;
+    }
+  }
+  // Reins
+  ctx.lineWidth = s * 0.03;
+  ctx.beginPath(); ctx.moveTo(-s * 3.4, -s * 0.05); ctx.quadraticCurveTo(-s * 1.4, s * 0.15, -s * 0.2, -s * 0.15); ctx.stroke();
+  // Sleigh body and curled runner
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.35, -s * 0.2);
+  ctx.quadraticCurveTo(-s * 0.3, s * 0.3, s * 0.3, s * 0.3);
+  ctx.lineTo(s * 0.95, s * 0.3);
+  ctx.quadraticCurveTo(s * 1.1, -s * 0.1, s * 1.05, -s * 0.45);
+  ctx.lineTo(s * 0.7, -s * 0.2);
+  ctx.closePath(); ctx.fill();
+  ctx.lineWidth = s * 0.06;
+  ctx.beginPath(); ctx.moveTo(-s * 0.5, s * 0.36); ctx.quadraticCurveTo(-s * 0.6, s * 0.2, -s * 0.45, s * 0.14);
+  ctx.moveTo(-s * 0.5, s * 0.36); ctx.lineTo(s * 1.0, s * 0.42); ctx.stroke();
+  // Santa + sack
+  ctx.beginPath(); ctx.arc(s * 0.35, -s * 0.38, s * 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.38, -s * 0.66, s * 0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s * 0.82, -s * 0.42, s * 0.24, s * 0.3, 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 
 function initChristmas(w, h) {
+  const sprites = { star: glowSprite([255, 225, 120]), nose: glowSprite([255, 60, 60]), flake: glowSprite([255, 255, 255], 32) };
+  XMAS_LIGHT_COLS.forEach((c, i) => { sprites[i] = glowSprite(hexRgb(c)); });
+
+  const groundY = h * 0.94;
+  const th = h * 0.80;
+  const trees = [w * 0.07, w * 0.93].map((x) => {
+    const tree = buildTree(x, groundY, th);
+    const lights = tree.tips.map((tip, i) => ({
+      x: tip.x, y: tip.y, col: (i * 7 + Math.round(x)) % XMAS_LIGHT_COLS.length,
+      speed: rand(1.4, 3.2), phase: rand(0, Math.PI * 2),
+    }));
+    return { tree, lights };
+  });
+
+  // Three snow layers: far (tiny, faint, slow) → near (big, soft, quick).
+  const area = (w * h) / 15000;
+  const layer = (n, r0, r1, v0, v1, a0, a1, z) => Array.from({ length: Math.max(6, Math.round(n * area)) }, () => ({
+    x: rand(0, w), y: rand(-h, h), r: rand(r0, r1), v: rand(v0, v1), a: rand(a0, a1),
+    sway: rand(4, 12) * z, freq: rand(0.4, 1.1), phase: rand(0, Math.PI * 2), z,
+  }));
+  const snow = [
+    ...layer(14, 0.5, 0.9, 6, 11, 0.30, 0.50, 0.5),
+    ...layer(10, 1.0, 1.7, 11, 18, 0.55, 0.80, 0.8),
+    ...layer(5,  2.0, 3.2, 18, 28, 0.75, 0.95, 1.2),
+  ];
+
+  // Snow bank along the bottom: gentle random humps
+  const bumps = Array.from({ length: Math.ceil(w / 60) + 2 }, () => rand(0.6, 1.4));
+
+  const P = (dx, w2, h2, boxCol, ribbonCol) => ({ dx, w2: h * w2, h2: h * h2, boxCol, ribbonCol });
+  const left  = [P(-0.62, 0.13, 0.11, '#d42a2a', '#ffd43a'), P(0.03, 0.10, 0.09, '#2a62c9', '#e8e8f0'), P(0.60, 0.12, 0.13, '#22a352', '#ff4a6a')];
+  const right = [P(-0.62, 0.12, 0.13, '#9b2fc0', '#ffffff'), P(0.03, 0.10, 0.09, '#e08a1e', '#2a4ad0'), P(0.60, 0.13, 0.11, '#c42a78', '#36d27a')];
+  const presents = [
+    ...left.map((p) => ({ ...p, x: w * 0.07 + p.dx * h })),
+    ...right.map((p) => ({ ...p, x: w * 0.93 + p.dx * h })),
+  ];
+  // Unwrap order alternates sides so both trees fill up together
+  const order = [0, 3, 1, 4, 2, 5];
+
   return {
-    snow: Array.from({ length: 55 }, () => ({
-      x: rand(0,w), y: rand(0,h), r: rand(1.2,3.2),
-      speed: rand(0.25,0.7), drift: rand(-0.15,0.15), alpha: rand(0.55,0.95), phase: rand(0,Math.PI*2),
-    })),
-    trees: [{ x: w*0.07, cols: ['#e83030','#f8c030','#30a8e8'] }, { x: w*0.93, cols: ['#e83030','#30e860','#e830a8'] }],
-    presents: [
-      { x: w*0.07 - h*0.38, cy: h*0.84, w2: h*0.28, h2: h*0.25, boxCol:'rgba(220,30,30,0.92)',   ribbonCol:'rgba(255,220,30,0.97)' },
-      { x: w*0.07,           cy: h*0.88, w2: h*0.24, h2: h*0.30, boxCol:'rgba(30,100,200,0.92)',  ribbonCol:'rgba(200,30,30,0.97)' },
-      { x: w*0.07 + h*0.38, cy: h*0.84, w2: h*0.26, h2: h*0.27, boxCol:'rgba(30,180,80,0.92)',   ribbonCol:'rgba(255,200,20,0.97)' },
-      { x: w*0.93 - h*0.38, cy: h*0.84, w2: h*0.26, h2: h*0.28, boxCol:'rgba(180,30,180,0.92)',  ribbonCol:'rgba(255,255,255,0.97)' },
-      { x: w*0.93,           cy: h*0.88, w2: h*0.24, h2: h*0.30, boxCol:'rgba(220,130,20,0.92)',  ribbonCol:'rgba(30,60,200,0.97)'  },
-      { x: w*0.93 + h*0.38, cy: h*0.84, w2: h*0.28, h2: h*0.25, boxCol:'rgba(200,30,100,0.92)',  ribbonCol:'rgba(30,200,80,0.97)'  },
-    ],
+    sprites, trees, snow, bumps, presents, order, groundY,
+    start: null, last: null, appear: {},
+    sleigh: { x: null, next: rand(4, 10) },
   };
 }
 
-function getChristmasProgress(isTest, t) {
-  if (isTest) return (t % 900) / 900;
+function getChristmasProgress(isTest, time) {
+  if (isTest) return (time % 16) / 12; // full cycle every 16s, holds full for 4s
   const now = new Date();
   const m = now.getMonth() + 1, d = now.getDate();
   if (m !== 12 || d < 18) return 0;
@@ -477,27 +739,116 @@ function getChristmasProgress(isTest, t) {
   return (d - 18) / 7;
 }
 
+function isEvening() {
+  const hr = new Date().getHours();
+  return hr >= 16 || hr < 7;
+}
+
 function drawChristmas(ctx, w, h, t, s, isTest) {
-  const th = h * 0.85;
-  for (const { x, cols } of s.trees) {
-    drawTree(ctx, x, h*0.92, th);
-    const pos = [[x-th*0.28,h*0.92-th*0.1],[x+th*0.18,h*0.92-th*0.28],[x-th*0.1,h*0.92-th*0.48]];
-    pos.forEach(([ox,oy],i) => { ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.arc(ox,oy,th*0.07,0,Math.PI*2); ctx.fill(); });
-  }
-  const xmasProgress = getChristmasProgress(isTest, t);
-  s.presents.forEach((p, i) => {
-    const threshold = i / s.presents.length;
-    if (xmasProgress <= threshold) return;
-    const scale = Math.min(1, (xmasProgress - threshold) / (1 / s.presents.length));
-    drawPresent(ctx, p.x, p.cy, p.w2 * scale, p.h2 * scale, p.boxCol, p.ribbonCol);
-  });
+  const ms = performance.now();
+  if (s.start === null) s.start = ms;
+  const time = (ms - s.start) / 1000;
+  const dt = s.last === null ? 0 : Math.min(0.1, (ms - s.last) / 1000);
+  s.last = ms;
+
+  const { sprites } = s;
+
+  // Far snow behind everything
+  const drawFlakes = (minZ, maxZ) => {
+    for (const f of s.snow) {
+      if (f.z < minZ || f.z > maxZ) continue;
+      const x = f.x + Math.sin(time * f.freq + f.phase) * f.sway;
+      if (f.r < 1.2) {
+        ctx.globalAlpha = f.a;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const g = f.r * 2.2;
+        ctx.globalAlpha = f.a;
+        ctx.drawImage(sprites.flake, x - g, f.y - g, g * 2, g * 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+  };
   for (const f of s.snow) {
-    f.y += f.speed; f.x += f.drift + Math.sin(t*0.015 + f.phase)*0.2;
-    if (f.y > h + f.r) { f.y = -f.r; f.x = rand(0,w); }
-    if (f.x > w + f.r) f.x = -f.r; if (f.x < -f.r) f.x = w + f.r;
-    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2);
-    ctx.fillStyle = `rgba(255,255,255,${f.alpha.toFixed(2)})`; ctx.fill();
+    f.y += f.v * dt;
+    if (f.y > h + f.r * 3) { f.y = -f.r * 3 - rand(0, h * 0.5); f.x = rand(0, w); }
   }
+  drawFlakes(0, 0.6);
+
+  // Sleigh: a pass across the sky every so often in the evening
+  const sl = s.sleigh;
+  if (sl.x === null) {
+    sl.next -= dt;
+    if (sl.next <= 0 && (isTest || isEvening())) { sl.x = w + h * 1.2; sl.y = h * rand(0.22, 0.34); }
+    else if (sl.next <= 0) sl.next = 30;
+  } else {
+    sl.x -= (w / 9) * dt;
+    const size = h * 0.24;
+    const y = sl.y + Math.sin(time * 1.5) * h * 0.04;
+    // Sparkle trail
+    for (let i = 0; i < 9; i++) {
+      const tx = sl.x + size * (1.2 + i * 0.55), ty = y + size * 0.35 + Math.sin(time * 6 + i) * size * 0.12;
+      ctx.globalAlpha = (1 - i / 9) * (0.5 + 0.5 * Math.sin(time * 10 + i * 1.7));
+      const g = size * 0.35 * (1 - i / 12);
+      ctx.drawImage(sprites.star, tx - g, ty - g, g * 2, g * 2);
+    }
+    ctx.globalAlpha = 1;
+    // A faint moonlit rim first, so the silhouette also shows on dark bars
+    const o = Math.max(0.8, h * 0.018);
+    for (const [ox, oy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) {
+      drawSleigh(ctx, sl.x + ox, y + oy, size, time, sprites, 'rgba(225,232,255,0.30)', false);
+    }
+    drawSleigh(ctx, sl.x, y, size, time, sprites);
+    if (sl.x < -size * 5) { sl.x = null; sl.next = isTest ? 4 : rand(40, 90); }
+  }
+
+  for (const { tree, lights } of s.trees) drawXmasTree(ctx, tree, time, sprites, lights);
+
+  // Snow bank
+  const gy = s.groundY;
+  const bank = ctx.createLinearGradient(0, gy - h * 0.06, 0, h);
+  bank.addColorStop(0, 'rgba(255,255,255,0.95)');
+  bank.addColorStop(1, 'rgba(215,228,245,0.95)');
+  ctx.fillStyle = bank;
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  ctx.lineTo(0, gy);
+  const step = 60;
+  for (let i = 0; i < s.bumps.length; i++) {
+    const x0 = i * step, x1 = x0 + step;
+    ctx.quadraticCurveTo(x0 + step / 2, gy - h * 0.05 * s.bumps[i], x1, gy);
+  }
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+  // Cool shadow along the crest so the bank still reads on light bars
+  ctx.strokeStyle = 'rgba(140,165,200,0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, gy);
+  for (let i = 0; i < s.bumps.length; i++) {
+    const x0 = i * step;
+    ctx.quadraticCurveTo(x0 + step / 2, gy - h * 0.05 * s.bumps[i], x0 + step, gy);
+  }
+  ctx.stroke();
+
+  // Presents pop in (with a little bounce) as Christmas gets closer
+  const progress = getChristmasProgress(isTest, time);
+  const n = s.presents.length;
+  s.order.forEach((pi, k) => {
+    const threshold = k / n;
+    const p = s.presents[pi];
+    if (progress <= threshold) { delete s.appear[pi]; return; }
+    if (s.appear[pi] === undefined) s.appear[pi] = time + k * 0.15;
+    const age = (time - s.appear[pi]) / 0.6;
+    if (age <= 0) return;
+    const scale = easeOutBack(Math.min(1, age));
+    drawXmasPresent(ctx, p.x, gy + h * 0.02, p.w2, p.h2, p.boxCol, p.ribbonCol, scale);
+  });
+
+  // Near snow in front of everything
+  drawFlakes(0.7, 2);
 }
 
 // ─── New Year's ───────────────────────────────────────────────────────────────
