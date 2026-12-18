@@ -3,13 +3,29 @@
 // config row ({ [google_event_id]: flight }) for the hub to show.
 //
 // Cost control: AeroAPI's Personal tier bills per lookup (~$0.005) against a
-// $5/month free credit, so each flight is only checked when it matters:
-//   • more than 3h before departure → at most every 4 hours
-//   • 3h before departure until it reaches the gate → every 15 minutes
-//   • once arrived or cancelled → never again
-// Only events from 18h ago to 36h ahead are considered. A typical flight
-// costs ~30 lookups (~$0.15).
+// $5/month free credit. Each flight is only checked when something useful
+// can change, timed from its latest known departure/landing (so delays move
+// the schedule with them):
+//   more than 24h before departure        → never
+//   24h → 6h before                        → every 6 hours
+//   6h → 2h before                         → every 2 hours
+//   2h → 30 min before                     → every 30 minutes
+//   30 min before → it takes off           → every 10 minutes
+//   in the air until 45 min before landing → never (the hub moves the plane
+//                                            from the known times)
+//   45 min before landing → at the gate    → every 10 minutes
+//   at the gate / cancelled / gave up      → never again
+// That's ~17–20 lookups (~$0.10) per flight.
 //
+// Safety limits, in case anything goes wrong:
+//   • at most MAX_PER_FLIGHT lookups for one flight, ever
+//   • at most MONTHLY_BUDGET lookups per calendar month across all flights
+//     (counted in the `flight_api_usage` config row) — well under $5
+//   • at most MAX_PER_RUN lookups per 5-minute run
+//   • the same flight on several family calendars is looked up once
+//   • a bad key or rate limit pauses all lookups (24h / 1h)
+//   • a flight FlightAware can't find is retried at most 3 times
+
 // Requires secret: FLIGHTAWARE_API_KEY (npx wrangler secret put FLIGHTAWARE_API_KEY)
 
 import { sbSelect, getConfigValue, setConfigValue } from './supabase.js';
@@ -120,22 +136,48 @@ function eventTime(event) {
   return new Date(`${event.start_date}T17:00:00Z`).getTime();
 }
 
+const MAX_PER_FLIGHT = 40;
+const MONTHLY_BUDGET = 300;   // ≈ $1.50 — the free credit is $5
+const MAX_PER_RUN    = 5;
+const MAX_NOT_FOUND  = 3;
+
+// How often this flight may be looked up right now, in ms, or null for
+// "don't look it up". `prev` is the last saved result (or undefined).
+export function intervalFor(prev, event, now) {
+  if (prev) {
+    if (prev.phase === 'arrived' || prev.phase === 'cancelled') return null;
+    if ((prev.lookups || 0) >= MAX_PER_FLIGHT) return null;
+    if (prev.notFound && (prev.notFoundCount || 0) >= MAX_NOT_FOUND) return null;
+  }
+
+  const dep = Date.parse(prev?.departure?.estimated || prev?.departure?.scheduled || '') || eventTime(event);
+  const arr = Date.parse(prev?.arrival?.landing || prev?.arrival?.estimated || prev?.arrival?.scheduled || '') || null;
+  const phase = prev?.notFound ? 'scheduled' : (prev?.phase || 'scheduled');
+
+  if (phase === 'enroute' || phase === 'landed' || phase === 'diverted') {
+    if (!arr) return 30 * MIN;
+    if (now > arr + 3 * HOUR) return null;          // never saw it reach the gate — give up
+    if (now >= arr - 45 * MIN) return 10 * MIN;     // landing → gate
+    return null;                                    // cruising: nothing to check
+  }
+
+  // Still on the ground at the origin (scheduled / boarding / taxiing).
+  const untilDep = dep - now;
+  if (untilDep > 24 * HOUR) return null;
+  if (untilDep > 6 * HOUR)  return 6 * HOUR;
+  if (untilDep > 2 * HOUR)  return 2 * HOUR;
+  if (untilDep > 30 * MIN)  return 30 * MIN;
+  if (untilDep > -2 * HOUR) return 10 * MIN;        // until take-off (or 2h late)
+  if (untilDep > -8 * HOUR) return HOUR;            // badly delayed with no new estimate
+  return null;
+}
+
 function isDue(prev, event, now) {
+  const every = intervalFor(prev, event, now);
+  if (every == null) return false;
   if (!prev?.fetchedAt) return true;
-  const age = now - new Date(prev.fetchedAt).getTime();
-
-  if (prev.phase === 'arrived' || prev.phase === 'cancelled') return false;
-  if (prev.notFound) return age > 6 * HOUR;
-
-  const dep = Date.parse(prev.departure?.estimated || prev.departure?.scheduled || '') || eventTime(event);
-  const arr = Date.parse(prev.arrival?.estimated || prev.arrival?.scheduled || '') || dep + 3 * HOUR;
-
-  if (now < dep - 3 * HOUR) return age > 4 * HOUR;
-  if (now < arr + 1 * HOUR) return age > 14 * MIN;
-  // Long past expected arrival with no gate arrival recorded — check now and
-  // then, up to 12h, in case FlightAware fills it in late.
-  if (now < arr + 12 * HOUR) return age > HOUR;
-  return false;
+  // 1 min of slack: the cron fires every 5 min, not exactly on the interval.
+  return now - Date.parse(prev.fetchedAt) >= every - MIN;
 }
 
 // ── FlightAware lookup ───────────────────────────────────────────────────────
@@ -203,7 +245,11 @@ async function lookupFlight(env, detected, event) {
     `?ident_type=designator&start=${start}&end=${end}`;
 
   const res = await fetch(url, { headers: { 'x-apikey': env.FLIGHTAWARE_API_KEY, Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`AeroAPI ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) {
+    const err = new Error(`AeroAPI ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    err.status = res.status;
+    throw err;
+  }
   const json = await res.json();
   const flights = json.flights || [];
   if (!flights.length) return null;
@@ -219,12 +265,14 @@ async function lookupFlight(env, detected, event) {
 
 // ── Main entry (cron) ────────────────────────────────────────────────────────
 
+function monthKey(now) { return new Date(now).toISOString().slice(0, 7); }
+
 export async function pollFlights(env) {
   if (!env.FLIGHTAWARE_API_KEY) return;
 
   const now = Date.now();
   const fromIso  = new Date(now - 18 * HOUR).toISOString();
-  const toIso    = new Date(now + 36 * HOUR).toISOString();
+  const toIso    = new Date(now + 30 * HOUR).toISOString();
   const fromDate = fromIso.slice(0, 10);
   const toDate   = toIso.slice(0, 10);
 
@@ -233,6 +281,17 @@ export async function pollFlights(env) {
     or: `(and(start_at.gte.${fromIso},start_at.lte.${toIso}),and(start_date.gte.${fromDate},start_date.lte.${toDate}))`,
   });
 
+  // Group events by flight + day, so the same flight on several calendars
+  // ("Mom's flight", "Gramma comes home") is one lookup.
+  const groups = new Map();
+  for (const event of events || []) {
+    const detected = detectFlight(event);
+    if (!detected) continue;
+    const key = `${detected.iata}|${new Date(eventTime(event)).toISOString().slice(0, 10)}`;
+    if (!groups.has(key)) groups.set(key, { detected, events: [] });
+    groups.get(key).events.push(event);
+  }
+
   const prevMap = (await getConfigValue(env, 'flight_status')) || {};
   const nextMap = {};
   // Keep recent results for events no longer in the polling window (e.g.
@@ -240,35 +299,73 @@ export async function pollFlights(env) {
   for (const [id, f] of Object.entries(prevMap)) {
     if (f?.fetchedAt && now - Date.parse(f.fetchedAt) < 7 * 24 * HOUR) nextMap[id] = f;
   }
-
   let changed = Object.keys(nextMap).length !== Object.keys(prevMap).length;
-  let lookups = 0;
 
-  for (const event of events || []) {
-    const detected = detectFlight(event);
-    if (!detected) continue;
-
-    let prev = nextMap[event.google_id];
-    // Event edited to a different flight → start fresh.
-    if (prev && prev.iata !== detected.iata) prev = null;
-    if (!isDue(prev, event, now)) continue;
-    if (lookups >= 10) break; // safety cap per run
-
-    lookups++;
-    const fetchedAt = new Date().toISOString();
-    try {
-      const result = await lookupFlight(env, detected, event);
-      nextMap[event.google_id] = result
-        ? { ...result, fetchedAt }
-        : { ...detected, notFound: true, fetchedAt };
-    } catch (err) {
-      console.warn(`[Flights] ${detected.label}: ${err.message}`);
-      // Keep the last good data; mark the time so we don't retry every run.
-      nextMap[event.google_id] = { ...(prev || detected), fetchedAt, error: err.message.slice(0, 120) };
+  // Link any newly added event to a result its flight-mates already have.
+  for (const { detected, events: evs } of groups.values()) {
+    const shared = evs.map((e) => nextMap[e.google_id]).find((f) => f && f.iata === detected.iata);
+    for (const e of evs) {
+      if (shared && nextMap[e.google_id] !== shared && nextMap[e.google_id]?.fetchedAt !== shared.fetchedAt) {
+        nextMap[e.google_id] = shared; changed = true;
+      }
     }
-    changed = true;
+  }
+
+  const due = [...groups.values()].filter(({ detected, events: evs }) => {
+    const prev = nextMap[evs[0].google_id];
+    return isDue(prev && prev.iata === detected.iata ? prev : null, evs[0], now);
+  });
+
+  let lookups = 0;
+  if (due.length) {
+    const month = monthKey(now);
+    let usage = (await getConfigValue(env, 'flight_api_usage')) || {};
+    if (usage.month !== month) usage = { month, count: 0, pausedUntil: usage.pausedUntil || null };
+
+    if (usage.pausedUntil && now < Date.parse(usage.pausedUntil)) {
+      console.log(`[Flights] Paused until ${usage.pausedUntil} (${usage.pauseReason}).`);
+    } else {
+      for (const { detected, events: evs } of due) {
+        if (lookups >= MAX_PER_RUN) break;
+        if (usage.count >= MONTHLY_BUDGET) {
+          console.warn(`[Flights] Monthly budget of ${MONTHLY_BUDGET} lookups reached — skipping.`);
+          break;
+        }
+
+        const old  = nextMap[evs[0].google_id];
+        const prev = old && old.iata === detected.iata ? old : null;
+        lookups++;
+        usage.count++;
+        const fetchedAt = new Date().toISOString();
+        const count = (prev?.lookups || 0) + 1;
+        let entry;
+        try {
+          const result = await lookupFlight(env, detected, evs[0]);
+          entry = result
+            ? { ...result, fetchedAt, lookups: count }
+            : { ...detected, notFound: true, notFoundCount: (prev?.notFoundCount || 0) + 1, fetchedAt, lookups: count };
+        } catch (err) {
+          console.warn(`[Flights] ${detected.label}: ${err.message}`);
+          // A bad key or rate limit would fail for every flight: pause them all.
+          if (err.status === 401 || err.status === 403) {
+            usage.pausedUntil = new Date(now + 24 * HOUR).toISOString();
+            usage.pauseReason = `FlightAware refused the key (${err.status})`;
+          } else if (err.status === 429) {
+            usage.pausedUntil = new Date(now + HOUR).toISOString();
+            usage.pauseReason = 'FlightAware rate limit';
+          }
+          // Keep the last good data; the new fetchedAt holds off a retry
+          // until the next interval.
+          entry = { ...(prev || detected), fetchedAt, lookups: count, error: err.message.slice(0, 120) };
+        }
+        for (const e of evs) nextMap[e.google_id] = entry;
+        changed = true;
+        if (usage.pausedUntil && now < Date.parse(usage.pausedUntil)) break;
+      }
+    }
+    await setConfigValue(env, 'flight_api_usage', usage);
   }
 
   if (changed) await setConfigValue(env, 'flight_status', nextMap);
-  console.log(`[Flights] ${lookups} lookup(s).`);
+  console.log(`[Flights] ${lookups} lookup(s), ${due.length} flight(s) due.`);
 }
