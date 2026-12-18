@@ -2,15 +2,19 @@ import { pollAllCalendars, syncMealCalendar } from './calendar.js';
 import { pollWeather } from './weather.js';
 import { sbSelect, sbUpsert, setConfigValue, getConfigValue } from './supabase.js';
 import { enrichSportsEvents } from './sports.js';
+import { pollFlights } from './flights.js';
 import { handleAdminRequest, corsHeaders } from './admin.js';
 
 export default {
   // Two cron triggers, each gets its own invocation and subrequest budget:
   //   "*/5 * * * *"      → calendar + weather sync
   //   "2-59/5 * * * *"   → sports enrichment only (fires 2 min after, events already synced)
+  //   "4-59/5 * * * *"   → flight status (FlightAware; only when a flight is near)
   async scheduled(event, env, ctx) {
     if (event.cron === '2-59/5 * * * *') {
       ctx.waitUntil(enrichSportsEvents(env));
+    } else if (event.cron === '4-59/5 * * * *') {
+      ctx.waitUntil(pollFlights(env).catch((err) => console.error('[Flights]', err.stack || err.message)));
     } else {
       ctx.waitUntil(runFullSync(env));
     }
@@ -29,6 +33,14 @@ export default {
     if (request.method === 'POST' && url.pathname === '/sync') {
       ctx.waitUntil(runFullSync(env));
       return new Response(JSON.stringify({ ok: true, message: 'Sync started' }), {
+        status:  200,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders() },
+      });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/sync-flights') {
+      ctx.waitUntil(pollFlights(env).catch((err) => console.error('[Flights]', err.stack || err.message)));
+      return new Response(JSON.stringify({ ok: true, message: 'Flight check started' }), {
         status:  200,
         headers: { 'Content-Type': 'application/json', ...corsHeaders() },
       });

@@ -21,6 +21,7 @@ export function useWeekData(profile, days) {
   const [eventFiltersCfg]  = useConfig('event_filters');
   const [sportsDisplayCfg] = useConfig('sports_display');
   const enrichments = useSportsEnrichment();
+  const [flightStatus] = useConfig('flight_status');
 
   const rangeStart = days[0];
   const rangeEnd   = new Date(days[days.length - 1]); rangeEnd.setHours(23, 59, 59, 999);
@@ -113,6 +114,7 @@ export function useWeekData(profile, days) {
     cardStyle: cardStyleCfg,
     filterRules: eventFiltersCfg?.rules || [],
     enrichments,
+    flights: flightStatus || {},
     sportsDisplay: sportsDisplayCfg,
   };
 }

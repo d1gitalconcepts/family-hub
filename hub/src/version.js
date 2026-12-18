@@ -1,6 +1,15 @@
-export const APP_VERSION = '1.23.1';
+export const APP_VERSION = '1.24.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.0',
+    date: 'December 2026',
+    notes: [
+      'Flights: events with a flight number (like "G4 867" or "JetBlue 2919") now show live flight status from FlightAware — on time, delayed, in the air, landed — with gates and times',
+      'Flights: a little plane moves along a route line on the card as the flight goes — parked at the gate, pulsing when boarding, flying across, then parked at the destination with a check',
+      'Flights: open the event for departure and arrival times, terminals, gates and the baggage carousel; the TV shows the plane line too',
+    ],
+  },
   {
     version: '1.23.1',
     date: 'December 2026',

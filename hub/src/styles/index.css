@@ -3078,3 +3078,171 @@ html.tv, html.tv * { cursor: none !important; }
 .tv-layout-icon--feature > :first-child { grid-row: span 2; }
 .tv-layout-icon--full { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 
+
+/* ── Flight status (FlightStatus.jsx) ── */
+
+.flight-tone--good { --flight-c: var(--accent); }
+.flight-tone--warn { --flight-c: #e37400; }
+.flight-tone--bad  { --flight-c: var(--danger); }
+.flight-tone--done { --flight-c: var(--success); }
+
+.flight-track {
+  --flight-h: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--card-meta-font, 11px);
+  font-variant-numeric: tabular-nums;
+}
+.flight-track--popout { --flight-h: 26px; font-size: 13px; gap: 8px; margin: 4px 0 10px; }
+.flight-track--tv     { --flight-h: 0.9em; font-size: 0.6em; gap: 0.4em; }
+
+.flight-track-code { font-weight: 600; color: var(--text-muted); letter-spacing: 0.02em; }
+
+.flight-track-line {
+  position: relative;
+  flex: 1;
+  min-width: 30px;
+  height: var(--flight-h);
+  /* dashed route still to fly */
+  background: repeating-linear-gradient(90deg,
+      color-mix(in srgb, var(--text-muted) 55%, transparent) 0 4px, transparent 4px 8px)
+    center / 100% 2px no-repeat;
+}
+
+/* Where along the line (0..1), leaving room for the plane at both ends */
+.flight-track-line { --flight-x: calc(var(--flight-h) / 2 + (100% - var(--flight-h)) * var(--flight-p, 0)); }
+
+.flight-track-trail {
+  position: absolute;
+  left: 0; top: 50%;
+  width: var(--flight-x);
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--flight-c);
+  border-radius: 2px;
+  transition: width 1.5s ease;
+}
+
+.flight-track-dot {
+  position: absolute;
+  top: 50%;
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--text-muted);
+}
+.flight-track-dot--start { left: 2px; background: var(--flight-c); }
+.flight-track-dot--end   { left: calc(100% - 2px); }
+.flight-track--landed .flight-track-dot--end,
+.flight-track--arrived .flight-track-dot--end { background: var(--flight-c); }
+
+.flight-track-plane {
+  position: absolute;
+  top: 50%;
+  left: var(--flight-x);
+  width: var(--flight-h);
+  height: var(--flight-h);
+  transform: translate(-50%, -50%);
+  transition: left 1.5s ease;
+  line-height: 0;
+}
+.flight-track-plane svg { width: 100%; height: 100%; fill: var(--flight-c); }
+
+/* Parked at the gate: a touch smaller and lighter */
+.flight-track--scheduled .flight-track-plane { opacity: 0.75; transform: translate(-50%, -50%) scale(0.85); }
+/* Boarding soon: parked plane gently pulses */
+.flight-track--boarding .flight-track-plane { animation: flight-pulse 1.6s ease-in-out infinite; }
+/* Leaving the gate: little shuffle */
+.flight-track--taxiing .flight-track-plane { animation: flight-taxi 1.2s ease-in-out infinite; }
+/* In the air: floats up and down */
+.flight-track--enroute .flight-track-plane { animation: flight-bob 2.4s ease-in-out infinite; }
+.flight-track--enroute .flight-track-plane svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25)); }
+/* Touched down: nose dipped */
+.flight-track--landed .flight-track-plane { transform: translate(-50%, -50%) rotate(8deg); }
+/* At the gate: parked, faded, with a check */
+.flight-track--arrived .flight-track-plane { opacity: 0.45; }
+.flight-track-check {
+  position: absolute;
+  top: 50%;
+  left: calc(100% - var(--flight-h) / 2);
+  transform: translate(-50%, -110%);
+  font-size: 0.8em;
+  font-weight: 700;
+  color: var(--flight-c);
+  line-height: 1;
+}
+.flight-track--cancelled .flight-track-line {
+  background: color-mix(in srgb, var(--flight-c) 60%, transparent) center / 100% 2px no-repeat;
+}
+.flight-track-x {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--flight-c);
+  font-weight: 700;
+  line-height: 1;
+  background: var(--surface);
+  padding: 0 2px;
+}
+
+@keyframes flight-bob   { 0%,100% { transform: translate(-50%, -62%); } 50% { transform: translate(-50%, -38%); } }
+@keyframes flight-pulse { 0%,100% { transform: translate(-50%, -50%) scale(0.85); opacity: 0.75; } 50% { transform: translate(-50%, -50%) scale(1.05); opacity: 1; } }
+@keyframes flight-taxi  { 0%,100% { transform: translate(-50%, -50%); } 50% { transform: translate(-20%, -50%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .flight-track-plane { animation: none !important; transition: none; }
+  .flight-track-trail { transition: none; }
+}
+
+.flight-card-strip { margin-top: 3px; }
+.flight-card-status {
+  font-size: var(--card-meta-font, 11px);
+  color: var(--flight-c);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.event-card--compact .flight-card-strip { margin-top: 1px; }
+
+.flight-tv { margin-top: 0.15em; }
+.flight-tv .flight-card-status { font-size: 0.6em; }
+
+/* Pop-out panel */
+.flight-panel {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+}
+.flight-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.flight-panel-ident { font-weight: 600; }
+.flight-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: var(--flight-c);
+  background: color-mix(in srgb, var(--flight-c) 14%, transparent);
+}
+.flight-panel-cities {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.flight-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.flight-detail-grid .flight-detail-cell:last-child { text-align: right; }
+.flight-detail-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.flight-detail-time  { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.flight-detail-sched { font-size: 12px; font-weight: 400; color: var(--text-muted); margin-left: 6px; }
+.flight-detail-where { font-size: 12px; }
+.flight-panel-note   { margin-top: 10px; font-size: 11px; color: var(--text-muted); }

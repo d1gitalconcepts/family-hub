@@ -43,7 +43,7 @@ export default function WeekView({ profile }) {
   const {
     events, calendars, sections: resolvedSections, forecast, rotationByDay,
     iconRules, iconRulesOverride, cardStyle: cardStyleCfg, filterRules,
-    enrichments, sportsDisplay: sportsDisplayCfg,
+    enrichments, flights, sportsDisplay: sportsDisplayCfg,
   } = useWeekData(profile, days);
 
   // Ticks every minute so time-of-day styling (sunrise nav, past-event
@@ -176,6 +176,7 @@ export default function WeekView({ profile }) {
               compact={cardStyleCfg?.compact || false}
               filterRules={filterRules}
               enrichments={enrichments}
+              flights={flights}
               sportsDisplay={sportsDisplayCfg}
             />
           ))}

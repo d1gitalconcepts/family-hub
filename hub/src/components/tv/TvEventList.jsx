@@ -3,6 +3,8 @@ import BadgeCircle from '../BadgeCircle';
 import { stripLeadingEmoji, eventEmoji } from '../../utils/eventIcon';
 import { useFitCount } from './useFitCount';
 import { formatTime } from './tvData';
+import { useConfig } from '../../hooks/useConfig';
+import { FlightTvLine } from '../FlightStatus';
 
 function hasEnded(event, now) {
   if (event.end_at) return new Date(event.end_at) < now;
@@ -17,6 +19,7 @@ function hasEnded(event, now) {
 // have changed (e.g. the screen became visible), so the list re-measures.
 export default function TvEventList({ events, calendarsById, iconRules, iconRulesOverride, now, fitKey, tagFor, compact = false }) {
   const listRef = useRef(null);
+  const [flights] = useConfig('flight_status');
   const shown   = useFitCount(listRef, `${fitKey}|${events.map((e) => e.google_id).join(',')}`);
   const visible = shown === null ? events : events.slice(0, shown);
   const hidden  = events.length - visible.length;
@@ -40,6 +43,7 @@ export default function TvEventList({ events, calendarsById, iconRules, iconRule
             <div className="tv-event-text">
               <div className="tv-event-title">{title}</div>
               {meta && <div className="tv-event-time">{meta}</div>}
+              {flights?.[e.google_id] && <FlightTvLine flight={flights[e.google_id]} now={now} />}
             </div>
           </li>
         );

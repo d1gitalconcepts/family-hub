@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import SportsPanel from './SportsPanel';
+import { FlightCardStrip, FlightPanel } from './FlightStatus';
 import BadgeCircle from './BadgeCircle';
 import { stripLeadingEmoji, eventEmoji } from '../utils/eventIcon';
 import { useConfig } from '../hooks/useConfig';
@@ -96,7 +97,7 @@ function resolvePopoutElements(style) {
   ];
 }
 
-export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRules, iconRulesOverride, cardStyle, compact, enrichment, sportsDisplay, printWrap }) {
+export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRules, iconRulesOverride, cardStyle, compact, enrichment, flight, sportsDisplay, printWrap }) {
   const [open, setOpen] = useState(false);
   const color = calColor || event.cal_color || '#4285f4';
 
@@ -270,6 +271,7 @@ export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRu
         onClick={() => setOpen(true)}
       >
         {renderCardContent()}
+        {flight && <FlightCardStrip flight={flight} compact={compact} />}
         {enrichment && sportsDisplay?.showChip !== false && (
           <>
             {enrichment.data?.homeScore != null && enrichment.sport !== 'golf' && enrichment.sport !== 'f1' && enrichment.sport !== 'nascar' && (
@@ -386,6 +388,7 @@ export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRu
                   <span>{enrichment.data.network}</span>
                 </div>
               )}
+              {flight && <FlightPanel flight={flight} />}
               {enrichment && <SportsPanel enrichment={enrichment} detailLevel={(sportsDisplay?.detail || {})[enrichment.sport] || 'all'} />}
             </div>
           </div>
