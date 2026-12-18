@@ -169,14 +169,19 @@ export function FlightPanel({ flight }) {
   const faUrl = `https://www.flightaware.com/live/flight/${encodeURIComponent(flight.icao || flight.iata || '')}`;
 
   if (flight.notFound || !flight.origin) {
+    // No live data: either FlightAware couldn't be reached (bad key, outage)
+    // or it has no such flight around this time.
+    const note = flight.error
+      ? "Live status isn't available right now — the hub will keep trying."
+      : "FlightAware has no matching flight around this event's time yet.";
     return (
       <div className="flight-panel">
         <div className="flight-panel-head">
           <span className="flight-panel-ident">✈ {flight.airline} {flight.label}</span>
         </div>
         <div className="flight-panel-note">
-          FlightAware has no matching flight around this event's time yet.{' '}
-          <a href={faUrl} target="_blank" rel="noreferrer">Look it up</a>
+          {note}{' '}
+          <a href={faUrl} target="_blank" rel="noreferrer">Track it on FlightAware</a>
         </div>
       </div>
     );

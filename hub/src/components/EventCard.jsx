@@ -7,6 +7,7 @@ import { stripLeadingEmoji, eventEmoji } from '../utils/eventIcon';
 import { useConfig } from '../hooks/useConfig';
 import { getPlacePhoto, getSportVenueQuery } from '../utils/placePhoto';
 import { getTitlePhoto } from '../utils/titlePhoto';
+import { cleanDescription } from '../utils/eventDescription';
 
 function usePlacePhoto(location, enabled, apiKey, isPast, refreshDays) {
   const [photoUrl, setPhotoUrl] = useState(null);
@@ -112,9 +113,11 @@ export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRu
         ? new Date(event.start_at) < new Date()
         : !!event.start_date && event.start_date < today;
 
+  const description = cleanDescription(event.description);
+
   // Recipe image — OG image from description URL (free, already fetched for popout)
-  const descUrl      = !enrichment && event.description?.trim() && (() => {
-    try { new URL(event.description.trim()); return event.description.trim(); } catch { return null; }
+  const descUrl      = !enrichment && description && (() => {
+    try { new URL(description); return description; } catch { return null; }
   })();
   const previewImage = useLinkPreview(descUrl || null);
 
@@ -217,10 +220,10 @@ export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRu
     if (el.key === 'calName') {
       return <span key="calName" className="event-cal">{event.cal_name}</span>;
     }
-    if (el.key === 'desc' && event.description && !enrichment) {
+    if (el.key === 'desc' && description && !enrichment) {
       return (
         <span key="desc" className="event-desc-snippet">
-          {event.description.slice(0, 60)}{event.description.length > 60 ? '…' : ''}
+          {description.slice(0, 60)}{description.length > 60 ? '…' : ''}
         </span>
       );
     }
@@ -356,8 +359,8 @@ export default function EventCard({ event, calColor, calEmoji, calAbbrev, iconRu
                     </div>
                   );
                 }
-                if (el.key === 'description' && event.description && !enrichment) {
-                  const desc = event.description.trim();
+                if (el.key === 'description' && description && !enrichment) {
+                  const desc = description;
                   const isLink = isUrl(desc);
                   const hostname = isLink ? (() => { try { return new URL(desc).hostname.replace(/^www\./, ''); } catch { return desc; } })() : null;
                   return (

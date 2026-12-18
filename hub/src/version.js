@@ -1,6 +1,14 @@
-export const APP_VERSION = '1.24.0';
+export const APP_VERSION = '1.24.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.1',
+    date: 'December 2026',
+    notes: [
+      'Events Google adds from Gmail (flights, hotels, reservations) no longer show its "use the official Google Calendar app" note under Details',
+      'Flights: when live status can\'t be fetched, the pop-up says so plainly instead of saying the flight wasn\'t found',
+    ],
+  },
   {
     version: '1.24.0',
     date: 'December 2026',
