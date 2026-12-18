@@ -162,18 +162,48 @@ export default function App() {
     return () => supabase.removeChannel(ch);
   }, [profile?.is_admin, resyncTick]);
 
-  const scrapeIsStale = profile?.is_admin && lastScrape && (Date.now() - lastScrape.getTime()) > 15 * 60 * 1000;
-  // Worker cron runs every 5 min; 20 min without a completed sync means it's
-  // failing in a way that never reached its error handler (or isn't running).
-  // Re-checked every minute (state only changes when it flips, so no
-  // per-minute re-render of the whole app).
-  const [syncIsStale, setSyncIsStale] = useState(false);
+  // Overdue alerts (admin only). Keep scraper runs every 5 min (15 min
+  // threshold); worker cron every 5 min (20 min threshold — past that it's
+  // failing in a way that never reached its error handler, or isn't running).
+  //
+  // A tab left open for hours (asleep PC, throttled background tab, dead
+  // realtime socket) still holds old timestamps, so the local copy alone
+  // isn't trusted: when it looks overdue, the timestamps are re-read from the
+  // server and the alert only shows if the fresh values agree. Re-checked
+  // every minute; the booleans only change when they flip, so no per-minute
+  // re-render of the whole app.
+  const [scrapeIsStale, setScrapeIsStale] = useState(false);
+  const [syncIsStale,   setSyncIsStale]   = useState(false);
   useEffect(() => {
-    const check = () => setSyncIsStale(!!(profile?.is_admin && lastSync && (Date.now() - lastSync.getTime()) > 20 * 60 * 1000));
+    if (!profile?.is_admin) { setScrapeIsStale(false); setSyncIsStale(false); return; }
+    let cancelled = false;
+    const SCRAPE_MS = 15 * 60 * 1000;
+    const SYNC_MS   = 20 * 60 * 1000;
+    const isOld = (d, ms) => !!d && Date.now() - d.getTime() > ms;
+    async function check() {
+      if (!isOld(lastScrape, SCRAPE_MS) && !isOld(lastSync, SYNC_MS)) {
+        setScrapeIsStale(false); setSyncIsStale(false);
+        return;
+      }
+      const [cfg, note] = await Promise.all([
+        supabase.from('config').select('value').eq('key', 'last_calendar_sync').maybeSingle(),
+        supabase.from('notes').select('scraped_at').eq('key', 'shopping-list').maybeSingle(),
+      ]);
+      if (cancelled) return;
+      // Can't reach the server (offline, asleep) — no verdict, keep what's shown.
+      if (cfg.error || note.error) return;
+      const freshSync   = cfg.data?.value       ? new Date(cfg.data.value)       : lastSync;
+      const freshScrape = note.data?.scraped_at ? new Date(note.data.scraped_at) : lastScrape;
+      // Only update when the time actually moved, or this effect would loop.
+      if (freshSync && freshSync.getTime() !== lastSync?.getTime())       setLastSync(freshSync);
+      if (freshScrape && freshScrape.getTime() !== lastScrape?.getTime()) setLastScrape(freshScrape);
+      setScrapeIsStale(isOld(freshScrape, SCRAPE_MS));
+      setSyncIsStale(isOld(freshSync, SYNC_MS));
+    }
     check();
     const id = setInterval(check, 60 * 1000);
-    return () => clearInterval(id);
-  }, [profile?.is_admin, lastSync]);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [profile?.is_admin, lastSync, lastScrape]);
   const fmtWhen = (d) => d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
   // Monitor worker sync errors (admin only)

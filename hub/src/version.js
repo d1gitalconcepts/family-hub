@@ -1,6 +1,14 @@
-export const APP_VERSION = '1.23.0';
+export const APP_VERSION = '1.23.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.23.1',
+    date: 'December 2026',
+    notes: [
+      'A tab left open for hours no longer shows false "Keep sync overdue" or "Calendar sync overdue" warnings — it checks with the server before warning',
+      'The app now refreshes its data on its own after the computer wakes from sleep',
+    ],
+  },
   {
     version: '1.23.0',
     date: 'December 2026',

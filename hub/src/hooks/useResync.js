@@ -13,6 +13,7 @@ import { supabase } from '../supabaseClient';
 const MIN_HIDDEN_MS = 60_000;          // ignore brief tab switches
 const SAFETY_NET_MS = 30 * 60_000;     // re-sync now and then regardless
 const DEBOUNCE_MS   = 2_000;           // coalesce triggers that fire together
+const SLEEP_GAP_MS  = 2 * 60_000;      // a 15s timer late by this much = device slept
 
 let tick = 0;
 const listeners = new Set();
@@ -55,6 +56,19 @@ function startWatching() {
       requestResync();
     }
   });
+
+  // Page restored from the back/forward cache.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) requestResync(); });
+
+  // Device woke from sleep. A tab left in front when the PC sleeps or locks
+  // is never "hidden", so the visibility check above misses it — but a timer
+  // that ticks every 15s and suddenly sees minutes go by knows it was frozen.
+  let lastTick = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    if (now - lastTick > SLEEP_GAP_MS && document.visibilityState === 'visible') requestResync();
+    lastTick = now;
+  }, 15_000);
 
   // Safety net for failures none of the above notice.
   setInterval(() => {
