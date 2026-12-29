@@ -860,54 +860,67 @@ function initNewYears(w, h) {
   };
 }
 
-function drawTimesSquareBall(ctx, cx, cy, r, t) {
-  // Outer glow
-  const glow = ctx.createRadialGradient(cx, cy, r*0.4, cx, cy, r*2.8);
-  glow.addColorStop(0, 'rgba(180,180,255,0.30)');
-  glow.addColorStop(1, 'rgba(100,100,255,0)');
-  ctx.beginPath(); ctx.arc(cx, cy, r*2.8, 0, Math.PI*2); ctx.fillStyle=glow; ctx.fill();
+// The ball is a geodesic sphere of triangular crystals that turns slowly,
+// with waves of colour washing over it and the odd twinkle.
+const BALL_FACES = (() => {
+  const p = (1 + Math.sqrt(5)) / 2;
+  const norm = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
+  const V = [[-1,p,0],[1,p,0],[-1,-p,0],[1,-p,0],[0,-1,p],[0,1,p],[0,-1,-p],[0,1,-p],[p,0,-1],[p,0,1],[-p,0,-1],[-p,0,1]].map(norm);
+  let F = [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]].map(f => f.map(i => V[i]));
+  const mid = (a, b) => norm([a[0]+b[0], a[1]+b[1], a[2]+b[2]]);
+  for (let n = 0; n < 2; n++) F = F.flatMap(([a,b,c]) => { const ab = mid(a,b), bc = mid(b,c), ca = mid(c,a); return [[a,ab,ca],[b,bc,ab],[c,ca,bc],[ab,bc,ca]]; });
+  return F.map((v, i) => ({ v, c: norm([v[0][0]+v[1][0]+v[2][0], v[0][1]+v[1][1]+v[2][1], v[0][2]+v[1][2]+v[2][2]]), seed: (Math.sin(i * 127.1) * 43758.5453 % 1 + 1) % 1 }));
+})();
+const mix = (a, b, f) => a.map((x, i) => x + (b[i] - x) * f);
+const BALL_LIGHT = [-0.45, -0.55, 0.70];
+const BALL_SHOWS = [ // pairs of colours the ball washes between
+  [[30,90,255],[190,225,255]], [[190,40,220],[255,120,190]], [[255,160,20],[255,235,160]], [[0,170,170],[120,255,190]], [[220,30,50],[255,190,190]],
+];
+function ballPalette(time) {
+  const i = Math.floor(time / 6), f = Math.min(1, Math.max(0, (time / 6 - i) * 3 - 2)), s = f * f * (3 - 2 * f);
+  const a = BALL_SHOWS[i % BALL_SHOWS.length], b = BALL_SHOWS[(i + 1) % BALL_SHOWS.length];
+  return [mix(a[0], b[0], s), mix(a[1], b[1], s)];
+}
+function drawTimesSquareBall(ctx, cx, cy, r, time) {
+  const [a, b] = ballPalette(time);
+  const tint = mix(a, b, 0.4);
+  const g = ctx.createRadialGradient(cx, cy, r*0.8, cx, cy, r*2.4);
+  g.addColorStop(0, `rgba(${tint.map(Math.round)},0.45)`); g.addColorStop(1, `rgba(${tint.map(Math.round)},0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r*2.4, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#39405e'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
 
-  // Silver ball base
-  const ballGrad = ctx.createRadialGradient(cx-r*0.32, cy-r*0.32, r*0.04, cx, cy, r);
-  ballGrad.addColorStop(0, 'rgba(255,255,255,0.98)');
-  ballGrad.addColorStop(0.25, 'rgba(215,215,235,0.95)');
-  ballGrad.addColorStop(0.65, 'rgba(145,145,175,0.92)');
-  ballGrad.addColorStop(1, 'rgba(75,75,115,0.88)');
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fillStyle=ballGrad; ctx.fill();
-
-  // LED triangle panels
-  ctx.save();
-  ctx.beginPath(); ctx.arc(cx, cy, r*0.97, 0, Math.PI*2); ctx.clip();
-  const ledCols = [
-    'rgba(255,40,40,0.75)', 'rgba(40,80,255,0.75)', 'rgba(255,210,20,0.75)',
-    'rgba(40,220,80,0.75)', 'rgba(255,80,200,0.75)', 'rgba(80,220,255,0.75)',
-  ];
-  const rows=6, cols=8;
-  for (let row=0; row<rows; row++) {
-    for (let col=0; col<cols; col++) {
-      const tw=r*2/cols, th=r*2/rows;
-      const x=cx-r+col*tw, y=cy-r+row*th;
-      const cIdx=Math.floor((col+row*2+Math.floor(t/20))%ledCols.length);
-      const pulse = 0.35 + 0.65*Math.sin(t*0.07 + col*0.9 + row*1.4);
-      ctx.globalAlpha = pulse * 0.72;
-      ctx.fillStyle = ledCols[cIdx];
-      ctx.beginPath();
-      if ((row+col)%2===0) { ctx.moveTo(x,y+th); ctx.lineTo(x+tw/2,y); ctx.lineTo(x+tw,y+th); }
-      else                 { ctx.moveTo(x,y); ctx.lineTo(x+tw/2,y+th); ctx.lineTo(x+tw,y); }
-      ctx.closePath(); ctx.fill();
-    }
+  const spin = time * 0.35, cs = Math.cos(spin), sn = Math.sin(spin);
+  const rot = v => [v[0]*cs + v[2]*sn, v[1], v[2]*cs - v[0]*sn];
+  const glints = [];
+  ctx.lineJoin = 'round';
+  for (const f of BALL_FACES) {
+    const n = rot(f.c);
+    if (n[2] < -0.05) continue;
+    // the wash: a wave of light travelling over the sphere between the two colours
+    const wave = 0.5 + 0.5 * Math.sin(n[0]*2.2 + n[1]*1.6 - time*1.4 + Math.sin(n[2]*2 + time*0.7));
+    const base = mix(a, b, wave);
+    const lit = Math.max(0, n[0]*BALL_LIGHT[0] + n[1]*BALL_LIGHT[1] + n[2]*BALL_LIGHT[2]);
+    const facet = 0.82 + 0.3 * f.seed;                       // each crystal catches light differently
+    const shade = (0.55 + 0.55 * lit) * facet;
+    const col = base.map(c => Math.min(255, Math.round(c * shade + 200 * Math.pow(lit, 8))));
+    ctx.fillStyle = ctx.strokeStyle = `rgb(${col})`;
+    ctx.beginPath();
+    f.v.forEach((v, i) => { const q = rot(v); i ? ctx.lineTo(cx + q[0]*r, cy + q[1]*r) : ctx.moveTo(cx + q[0]*r, cy + q[1]*r); });
+    ctx.closePath(); ctx.lineWidth = 0.35; ctx.fill(); ctx.stroke();
+    // a brief twinkle now and then, at its own pace
+    const tw = Math.sin(time * (1.1 + f.seed * 1.7) + f.seed * 97);
+    const cut = 0.998;
+    if (tw > cut && n[2] > 0.35) glints.push([cx + n[0]*r, cy + n[1]*r, (tw - cut) / (1 - cut)]);
   }
-  ctx.globalAlpha=1;
-
-  // Metallic grid seams
-  ctx.strokeStyle='rgba(160,160,200,0.28)'; ctx.lineWidth=0.5;
-  for (let row=0; row<=rows; row++) { const y=cy-r+row*(r*2/rows); ctx.beginPath(); ctx.moveTo(cx-r,y); ctx.lineTo(cx+r,y); ctx.stroke(); }
-  for (let col=0; col<=cols; col++) { const x=cx-r+col*(r*2/cols); ctx.beginPath(); ctx.moveTo(x,cy-r); ctx.lineTo(x,cy+r); ctx.stroke(); }
-  ctx.restore();
-
-  // Specular highlight
-  ctx.fillStyle='rgba(255,255,255,0.40)';
-  ctx.beginPath(); ctx.ellipse(cx-r*0.3,cy-r*0.3,r*0.22,r*0.15,-Math.PI/4,0,Math.PI*2); ctx.fill();
+  const rim = ctx.createRadialGradient(cx, cy, r*0.6, cx, cy, r);
+  rim.addColorStop(0, 'rgba(10,10,35,0)'); rim.addColorStop(1, 'rgba(10,10,35,0.38)');
+  ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+  for (const [x, y, k] of glints) {
+    const len = r * 0.24 * k;
+    ctx.strokeStyle = `rgba(255,255,255,${k})`; ctx.lineWidth = Math.max(0.5, r*0.022); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x-len, y); ctx.lineTo(x+len, y); ctx.moveTo(x, y-len); ctx.lineTo(x, y+len); ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${k})`; ctx.beginPath(); ctx.arc(x, y, r*0.045*k, 0, Math.PI*2); ctx.fill();
+  }
 }
 
 function drawNewYears(ctx, w, h, t, s, isTest) {
@@ -925,7 +938,7 @@ function drawNewYears(ctx, w, h, t, s, isTest) {
   ctx.beginPath(); ctx.moveTo(w*0.05,h*0.15); ctx.lineTo(w*0.05,h*0.85); ctx.stroke();
 
   const r = Math.min(h*0.32, 20);
-  drawTimesSquareBall(ctx, bx, by, r, t);
+  drawTimesSquareBall(ctx, bx, by, r, performance.now() / 1000);
 
   if (isMidnight || (isTest && prog > 0.92)) {
     if (!s.midnight) { s.midnight=true; for (const c of s.confetti) { c.active=true; c.y=rand(-h*0.5,0); } }
