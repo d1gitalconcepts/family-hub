@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.11';
+export const APP_VERSION = '1.24.12';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.12',
+    date: 'December 2026',
+    notes: [
+      'New Thanksgiving scene: a strutting turkey that fans its tail, falling leaves and a harvest at each end',
+    ],
+  },
   {
     version: '1.24.11',
     date: 'December 2026',

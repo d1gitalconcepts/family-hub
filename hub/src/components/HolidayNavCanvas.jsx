@@ -82,27 +82,6 @@ export const HOLIDAYS = [
 
 function rand(min, max) { return min + Math.random() * (max - min); }
 
-function turkey(ctx, cx, cy, r) {
-  const fanColors = ['#c84000','#e06000','#c86000','#a03000','#e08000'];
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 4) * Math.PI - Math.PI * 0.9;
-    ctx.fillStyle = fanColors[i];
-    ctx.beginPath(); ctx.ellipse(cx + Math.cos(a)*r*1.1, cy - r*0.4 + Math.sin(a)*r*1.1, r*0.35, r*0.8, a + Math.PI/2, 0, Math.PI*2); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(80,45,20,0.92)';
-  ctx.beginPath(); ctx.ellipse(cx, cy, r*0.8, r*0.65, 0, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx + r*0.65, cy - r*0.55, r*0.28, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = 'rgba(200,150,20,0.9)';
-  ctx.beginPath(); ctx.moveTo(cx+r*0.88,cy-r*0.56); ctx.lineTo(cx+r*1.05,cy-r*0.48); ctx.lineTo(cx+r*0.88,cy-r*0.46); ctx.fill();
-  ctx.fillStyle = 'rgba(200,30,30,0.9)';
-  ctx.beginPath(); ctx.ellipse(cx+r*0.72, cy-r*0.38, r*0.08, r*0.18, 0.2, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,240,180,0.95)'; ctx.beginPath(); ctx.arc(cx+r*0.71,cy-r*0.58,r*0.07,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(cx+r*0.72,cy-r*0.58,r*0.04,0,Math.PI*2); ctx.fill();
-  ctx.strokeStyle = 'rgba(160,100,20,0.85)'; ctx.lineWidth = r*0.1;
-  ctx.beginPath(); ctx.moveTo(cx-r*0.15,cy+r*0.62); ctx.lineTo(cx-r*0.15,cy+r); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx+r*0.18,cy+r*0.62); ctx.lineTo(cx+r*0.18,cy+r); ctx.stroke();
-}
-
 // ─── Halloween ────────────────────────────────────────────────────────────────
 
 // Halloween night: flickering jack-o-lanterns, a witch crossing the moon, bats,
@@ -1321,73 +1300,85 @@ function julyBunting(w, h) {
 
 // ─── Thanksgiving ─────────────────────────────────────────────────────────────
 
-function drawCornucopia(ctx, cx, cy, r) {
-  // Horn body
-  ctx.fillStyle='rgba(155,95,28,0.88)';
-  ctx.beginPath();
-  ctx.moveTo(cx-r,    cy-r*0.38);
-  ctx.quadraticCurveTo(cx+r*0.15, cy-r*0.58, cx+r*0.88, cy-r*0.08);
-  ctx.quadraticCurveTo(cx+r,      cy+r*0.05,  cx+r*0.88, cy+r*0.18);
-  ctx.quadraticCurveTo(cx+r*0.5,  cy+r*0.28,  cx-r,      cy+r*0.22);
-  ctx.closePath(); ctx.fill();
-  // Horn shading
-  ctx.fillStyle='rgba(110,68,18,0.35)';
-  ctx.beginPath();
-  ctx.moveTo(cx-r*0.5,cy-r*0.18); ctx.quadraticCurveTo(cx+r*0.4,cy-r*0.3,cx+r*0.88,cy-r*0.04);
-  ctx.lineTo(cx+r*0.88,cy+r*0.04); ctx.quadraticCurveTo(cx+r*0.4,cy-r*0.1,cx-r*0.5,cy+r*0.04); ctx.closePath(); ctx.fill();
-  // Fruits/veggies spilling out
-  const items=[
-    {dx:-r*0.62,dy:-r*0.28,r:r*0.24,col:'rgba(215,55,30,0.92)'},
-    {dx:-r*0.32,dy:-r*0.42,r:r*0.2, col:'rgba(240,185,30,0.92)'},
-    {dx:-r*0.85,dy:-r*0.05,r:r*0.22,col:'rgba(220,95,20,0.90)'},
-    {dx:-r*0.52,dy: r*0.08,r:r*0.18,col:'rgba(70,155,40,0.88)'},
-    {dx:-r*1.05,dy:-r*0.18,r:r*0.16,col:'rgba(195,145,25,0.90)'},
-  ];
-  for (const it of items) { ctx.fillStyle=it.col; ctx.beginPath(); ctx.arc(cx+it.dx,cy+it.dy,it.r,0,Math.PI*2); ctx.fill(); }
+// Harvest time: autumn leaves tumble down, a turkey struts across and stops to
+// fan its tail, and each end holds a little harvest of pumpkins, corn and apples.
+const LEAF_COLS = ['#d9480f', '#f08c00', '#c92a2a', '#e8b006', '#a65a1e'];
+function fallLeaf(c, x, y, s, rot, flip, col) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(flip, 1); c.fillStyle = col;
+  c.beginPath(); c.moveTo(0, -s);
+  for (const [px, py] of [[0.24,-0.52],[0.62,-0.66],[0.54,-0.26],[1,-0.18],[0.58,0.14],[0.74,0.52],[0.2,0.4],[0,0.68],[-0.2,0.4],[-0.74,0.52],[-0.58,0.14],[-1,-0.18],[-0.54,-0.26],[-0.62,-0.66],[-0.24,-0.52]]) c.lineTo(px*s, py*s);
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(80,35,5,0.55)'; c.lineWidth = s*0.11; c.beginPath(); c.moveTo(0, -s*0.6); c.lineTo(0, s); c.stroke();
+  c.restore();
 }
-
-function drawPilgrimHat(ctx, cx, cy, r) {
-  const brimW=r*1.3, brimH=r*0.22;
-  ctx.fillStyle='rgba(14,11,11,0.93)';
-  ctx.beginPath(); ctx.ellipse(cx,cy,brimW,brimH,0,0,Math.PI*2); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(cx-r*0.68,cy); ctx.lineTo(cx-r*0.60,cy-r*1.8); ctx.lineTo(cx+r*0.60,cy-r*1.8); ctx.lineTo(cx+r*0.68,cy); ctx.closePath(); ctx.fill();
-  // White band
-  ctx.fillStyle='rgba(232,225,210,0.92)';
-  ctx.fillRect(cx-r*0.66,cy-r*0.36,r*1.32,r*0.27);
-  // Buckle
-  ctx.fillStyle='rgba(195,165,38,0.90)'; ctx.fillRect(cx-r*0.2,cy-r*0.32,r*0.4,r*0.19);
-  ctx.fillStyle='rgba(28,22,22,0.92)';   ctx.fillRect(cx-r*0.11,cy-r*0.28,r*0.22,r*0.11);
+function gourd(c, x, base, r, col, dark) {
+  const y = base - r*0.8;
+  c.fillStyle = '#5c7f2b'; c.beginPath(); c.moveTo(x - r*0.12, y - r*0.7); c.lineTo(x + r*0.02, y - r*1.15); c.lineTo(x + r*0.24, y - r*1.08); c.lineTo(x + r*0.14, y - r*0.7); c.fill();
+  for (const [dx, rx] of [[-0.52, 0.52], [0.52, 0.52], [-0.26, 0.56], [0.26, 0.56], [0, 0.46]]) { c.fillStyle = col; c.beginPath(); c.ellipse(x + dx*r, y, rx*r, r*0.8, 0, 0, TAU); c.fill(); c.strokeStyle = dark; c.lineWidth = r*0.07; c.stroke(); }
 }
-
-function initThanksgiving(w, h) {
-  const cols=['#c84000','#e06010','#d04000','#c07010','#a03000'];
-  return {
-    leaves: Array.from({length:20},()=>({
-      x:rand(0,w), y:rand(-h,h), vx:rand(-0.5,0.5), vy:rand(0.3,0.8),
-      r:rand(h*0.06,h*0.14), col:cols[Math.floor(rand(0,cols.length))],
-      rot:rand(0,Math.PI*2), spin:rand(-0.02,0.02), alpha:rand(0.6,0.9),
-    })),
-    turkeys:[{x:-h*0.8,dx:0.38},{x:w*0.55,dx:0.28}],
-    cornucopia: { x: w*0.15, y: h*0.6 },
-    pilgrimHat: { x: w*0.88, y: h*0.55 },
+function cornEar(c, x, y, k, a) {
+  c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k);
+  c.fillStyle = '#f2c230'; c.beginPath(); c.ellipse(0, -10, 4.6, 11, 0, 0, TAU); c.fill();
+  for (let row = 0; row < 6; row++) for (let col = -1; col <= 1; col++) { c.fillStyle = (row*3 + col) % 4 === 0 ? '#b5561d' : (row + col) % 3 === 0 ? '#8c2f16' : '#ffdc55'; c.beginPath(); c.arc(col*2.7, -18 + row*3.1, 1.25, 0, TAU); c.fill(); }
+  for (const d of [-1, 1]) { c.fillStyle = d < 0 ? '#c9a95a' : '#b7964a'; c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(d*10, -5, d*5.5, -16); c.quadraticCurveTo(d*3, -5, 0, -1); c.fill(); }
+  c.restore();
+}
+function apple(c, x, y, r, col) {
+  c.fillStyle = col; c.beginPath(); c.arc(x - r*0.3, y, r*0.8, 0, TAU); c.arc(x + r*0.3, y, r*0.8, 0, TAU); c.fill();
+  c.strokeStyle = '#5a3a1a'; c.lineWidth = r*0.2; c.beginPath(); c.moveTo(x, y - r*0.6); c.lineTo(x + r*0.2, y - r*1.25); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.arc(x - r*0.45, y - r*0.3, r*0.22, 0, TAU); c.fill();
+}
+function harvestPile(c, x, h, k, dir) {   // dir: which way the pile spreads from the edge
+  const at = (d) => x + dir*d*k;
+  cornEar(c, at(30), h - 3*k, k, dir*0.5); cornEar(c, at(36), h - 2*k, k, dir*0.95);
+  gourd(c, at(15), h, 12.5*k, '#e8710f', '#a94a06');
+  gourd(c, at(45), h, 8*k, '#e9e2cc', '#b5aa86');
+  gourd(c, at(61), h, 6*k, '#f29d18', '#b86c05');
+  apple(c, at(30), h - 3.6*k, 3.8*k, '#c92a2a'); apple(c, at(72), h - 3.2*k, 3.3*k, '#d9480f'); apple(c, at(4), h - 3*k, 3.2*k, '#8fae2a');
+}
+function strutTurkey(c, x, ground, k, dir, t, fan, walking) {
+  c.save(); c.translate(x, ground); c.scale(dir*k, k);
+  const step = walking ? Math.sin(t*9) : 0, bob = walking ? Math.abs(Math.sin(t*9))*1.2 : Math.sin(t*2)*0.4;
+  c.strokeStyle = '#d98a1c'; c.lineWidth = 1.6; c.lineCap = 'round';
+  for (const [lx, s] of [[-2, step], [4, -step]]) { const fx = lx + s*4, fy = -Math.max(0, s)*2.5; c.beginPath(); c.moveTo(lx, -9); c.lineTo(fx, fy); c.lineTo(fx + 3.2, fy); c.stroke(); }
+  c.translate(0, -bob);
+  // tail: feathers spread from a folded bunch to a full fan
+  const n = 11;
+  for (const [len, cols] of [[23, ['#7a3416', '#a8481a']], [15, ['#c96a1e', '#e39b2c']]]) for (let i = 0; i < n; i++) {
+    const a = -0.75 + (i/(n - 1) - 0.5)*(0.7 + fan*2.1) - (1 - fan)*0.6;
+    c.save(); c.translate(-5, -16); c.rotate(a); c.fillStyle = cols[i % 2]; c.beginPath(); c.ellipse(0, -len*0.62, 3.4, len*0.55, 0, 0, TAU); c.fill();
+    if (len > 20) { c.fillStyle = '#f4e3c1'; c.beginPath(); c.ellipse(0, -len*1.04, 2.7, 2.6, 0, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  c.fillStyle = '#6b3a1c'; c.beginPath(); c.ellipse(0, -15, 11, 9, -0.15, 0, TAU); c.fill();
+  c.fillStyle = '#8a4e25'; c.beginPath(); c.ellipse(-2, -14, 7, 5, 0.25 + (walking ? step*0.05 : 0), 0, TAU); c.fill();
+  c.strokeStyle = '#8c5a3c'; c.lineWidth = 4.4; c.beginPath(); c.moveTo(7, -18); c.quadraticCurveTo(12, -21, 11, -27); c.stroke();
+  c.fillStyle = '#9b6a48'; c.beginPath(); c.arc(11.5, -28, 3.9, 0, TAU); c.fill();
+  c.fillStyle = '#f0a01c'; c.beginPath(); c.moveTo(14.6, -29.4); c.lineTo(19.4, -27.6); c.lineTo(14.6, -26.2); c.fill();
+  c.fillStyle = '#d42a2a'; c.beginPath(); c.ellipse(14.4, -23.8, 1.5, 3, -0.15 + (walking ? step*0.2 : 0), 0, TAU); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(12.4, -29.2, 1.4, 0, TAU); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(12.7, -29.1, 0.8, 0, TAU); c.fill();
+  c.restore();
+}
+function harvestScene(w, h) {
+  const k = h/48;
+  const leaf = (y) => ({ x: rand(0,w), y, v: rand(9,18)*k, s: rand(4.4,7)*k, p: rand(0,TAU), spin: rand(-1.4,1.4), rot: rand(0,TAU), col: LEAF_COLS[Math.floor(rand(0, LEAF_COLS.length))] });
+  const leaves = Array.from({ length: Math.round(w/55) }, () => leaf(rand(-h, h)));
+  const ground = Array.from({ length: Math.round(w/22) }, () => ({ x: rand(0,w), y: h - rand(0.5,2.6)*k, s: rand(2.4,4)*k, rot: rand(1.1,2.1), col: LEAF_COLS[Math.floor(rand(0, LEAF_COLS.length))] }));
+  let x = w*0.2, dir = 1, fan = 0, walking = true, clock = 0;
+  return (c, dt, t) => {
+    for (const l of ground) fallLeaf(c, l.x, l.y, l.s, l.rot, 0.45, l.col);
+    harvestPile(c, 0, h, k, 1); harvestPile(c, w, h, k, -1);
+    // walk for 6s, stop and fan for 3.5s
+    clock += dt; walking = clock % 9.5 < 6;
+    fan += ((walking ? 0 : 1) - fan)*Math.min(1, dt*5);
+    if (walking) { x += dir*26*k*dt; if (x > w*0.86) dir = -1; if (x < w*0.14) dir = 1; }
+    strutTurkey(c, x, h - 2*k, k*1.05, dir, t, fan, walking);
+    for (const l of leaves) {
+      l.y += l.v*dt; l.rot += l.spin*dt;
+      if (l.y > h + 8*k) Object.assign(l, leaf(-8*k));
+      fallLeaf(c, l.x + Math.sin(t*1.2 + l.p)*12*k, l.y, l.s, l.rot, 0.35 + 0.65*Math.abs(Math.cos(t*1.7 + l.p)), l.col);
+    }
   };
-}
-
-function drawThanksgiving(ctx, w, h, t, s) {
-  drawCornucopia(ctx, s.cornucopia.x, s.cornucopia.y, h*0.38);
-  drawPilgrimHat(ctx, s.pilgrimHat.x, s.pilgrimHat.y, h*0.28);
-  for (const l of s.leaves) {
-    l.x+=l.vx+Math.sin(t*0.015+l.x)*0.25; l.y+=l.vy; l.rot+=l.spin;
-    if (l.y>h+l.r) { l.y=-l.r; l.x=rand(0,w); }
-    ctx.save(); ctx.translate(l.x,l.y); ctx.rotate(l.rot); ctx.globalAlpha=l.alpha;
-    ctx.fillStyle=l.col; ctx.beginPath(); ctx.ellipse(0,0,l.r,l.r*0.6,0,0,Math.PI*2); ctx.fill(); ctx.restore();
-  }
-  ctx.globalAlpha=1;
-  for (const tk of s.turkeys) {
-    tk.x+=tk.dx; if (tk.x>w+h*0.8) tk.x=-h*0.8;
-    turkey(ctx, tk.x, h*0.72+Math.sin(t*0.06+tk.x*0.01)*h*0.04, h*0.32);
-  }
 }
 
 // ─── Masters ──────────────────────────────────────────────────────────────────
@@ -1517,7 +1508,7 @@ const DRAW_MAP = {
   memorialday:  timedScene(poppyScene),
   fathersday:   timedScene(yardScene),
   july4:        timedScene(julyBunting),
-  thanksgiving: { init: initThanksgiving, draw: drawThanksgiving },
+  thanksgiving: timedScene(harvestScene),
 };
 
 export default function HolidayNavCanvas({ holiday, isTest }) {
