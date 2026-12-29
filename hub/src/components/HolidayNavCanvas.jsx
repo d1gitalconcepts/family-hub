@@ -187,80 +187,6 @@ function grill(ctx, cx, cy, r) {
   ctx.beginPath(); ctx.roundRect(cx-r*0.15,cy-r*0.8,r*0.3,r*0.15,4); ctx.fill();
 }
 
-function drawFlower(ctx, cx, cy, r, col) {
-  ctx.fillStyle = col;
-  for (let i = 0; i < 6; i++) {
-    const a = (i/6)*Math.PI*2;
-    ctx.beginPath(); ctx.ellipse(cx+Math.cos(a)*r*0.6, cy+Math.sin(a)*r*0.6, r*0.4, r*0.28, a, 0, Math.PI*2); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(255,230,60,0.95)'; ctx.beginPath(); ctx.arc(cx,cy,r*0.32,0,Math.PI*2); ctx.fill();
-}
-
-function drawButterfly(ctx, cx, cy, r, flapPhase, hue) {
-  const wa = Math.abs(Math.sin(flapPhase)*0.65+0.1);
-  ctx.save(); ctx.translate(cx, cy);
-  // Upper wings
-  ctx.fillStyle=`hsla(${hue},82%,58%,0.87)`;
-  ctx.beginPath(); ctx.ellipse(-r*wa*0.62,-r*0.1,r*wa*0.68,r*0.46,-0.22,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse( r*wa*0.62,-r*0.1,r*wa*0.68,r*0.46, 0.22,0,Math.PI*2); ctx.fill();
-  // Lower wings
-  ctx.fillStyle=`hsla(${hue+15},76%,54%,0.82)`;
-  ctx.beginPath(); ctx.ellipse(-r*wa*0.52,r*0.22,r*wa*0.52,r*0.34, 0.28,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse( r*wa*0.52,r*0.22,r*wa*0.52,r*0.34,-0.28,0,Math.PI*2); ctx.fill();
-  // Wing spots
-  if (wa>0.18) {
-    ctx.fillStyle=`hsla(${hue-30},55%,22%,0.55)`;
-    for (const [dx,dy] of [[-wa*r*0.58,-r*0.04],[wa*r*0.58,-r*0.04],[-wa*r*0.38,r*0.14],[wa*r*0.38,r*0.14]]) {
-      ctx.beginPath(); ctx.arc(dx,dy,r*0.1,0,Math.PI*2); ctx.fill();
-    }
-  }
-  // Body
-  ctx.fillStyle=`hsla(${hue+40},60%,18%,0.92)`;
-  ctx.beginPath(); ctx.ellipse(0,0,r*0.1,r*0.5,0,0,Math.PI*2); ctx.fill();
-  // Antennae
-  ctx.strokeStyle=`hsla(${hue+40},50%,18%,0.7)`; ctx.lineWidth=r*0.04;
-  ctx.beginPath(); ctx.moveTo(-r*0.06,-r*0.42); ctx.bezierCurveTo(-r*0.18,-r*0.62,-r*0.28,-r*0.76,-r*0.14,-r*0.88); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo( r*0.06,-r*0.42); ctx.bezierCurveTo( r*0.18,-r*0.62, r*0.28,-r*0.76, r*0.14,-r*0.88); ctx.stroke();
-  ctx.fillStyle=`hsla(${hue},72%,46%,0.82)`;
-  ctx.beginPath(); ctx.arc(-r*0.14,-r*0.90,r*0.07,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc( r*0.14,-r*0.90,r*0.07,0,Math.PI*2); ctx.fill();
-  ctx.restore();
-}
-
-function drawHummingbird(ctx, cx, cy, r, t) {
-  ctx.save(); ctx.translate(cx, cy);
-  // Blurry wings (3 overlapping semi-transparent ellipses per side)
-  for (let j=0; j<3; j++) {
-    const wAngle = Math.sin(t*0.45+j*0.4)*0.55;
-    ctx.fillStyle='rgba(80,190,100,0.18)';
-    ctx.save(); ctx.rotate(-wAngle);
-    ctx.beginPath(); ctx.ellipse(-r*0.58,-r*0.08,r*0.72,r*0.22,-0.3,0,Math.PI*2); ctx.fill();
-    ctx.restore();
-    ctx.save(); ctx.rotate(wAngle);
-    ctx.beginPath(); ctx.ellipse( r*0.58,-r*0.08,r*0.72,r*0.22, 0.3,0,Math.PI*2); ctx.fill();
-    ctx.restore();
-  }
-  // Body (iridescent green)
-  ctx.fillStyle='rgba(35,175,75,0.92)';
-  ctx.beginPath(); ctx.ellipse(0,0,r*0.26,r*0.55,0.12,0,Math.PI*2); ctx.fill();
-  // Tail
-  ctx.fillStyle='rgba(25,130,55,0.85)';
-  ctx.beginPath(); ctx.moveTo(-r*0.14,r*0.5); ctx.lineTo(-r*0.24,r*0.88); ctx.lineTo(r*0.06,r*0.85); ctx.lineTo(r*0.1,r*0.5); ctx.closePath(); ctx.fill();
-  // Ruby throat
-  ctx.fillStyle='rgba(210,30,30,0.88)';
-  ctx.beginPath(); ctx.ellipse(0,r*0.18,r*0.17,r*0.24,0,0,Math.PI*2); ctx.fill();
-  // Head
-  ctx.fillStyle='rgba(30,140,60,0.94)';
-  ctx.beginPath(); ctx.arc(0,-r*0.42,r*0.22,0,Math.PI*2); ctx.fill();
-  // Eye
-  ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(r*0.1,-r*0.44,r*0.07,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(r*0.13,-r*0.46,r*0.03,0,Math.PI*2); ctx.fill();
-  // Bill
-  ctx.strokeStyle='rgba(35,45,18,0.88)'; ctx.lineWidth=r*0.07; ctx.lineCap='round';
-  ctx.beginPath(); ctx.moveTo(r*0.07,-r*0.5); ctx.lineTo(r*0.38,-r*0.84); ctx.stroke();
-  ctx.restore();
-}
-
 function drawPoppy(ctx, cx, cy, r) {
   ctx.fillStyle = 'rgba(210,35,35,0.88)';
   for (let i = 0; i < 4; i++) {
@@ -1161,32 +1087,94 @@ function easterScene(w, h) {
 
 // ─── Mother's Day ─────────────────────────────────────────────────────────────
 
-function initMothersDay(w, h) {
-  const cols=['#f080c8','#e040a0','#c060d8','#f0a0e0','#d870c0'];
-  return {
-    flowers: Array.from({length:10},(_,i)=>({x:rand(0,w),baseY:rand(h*0.3,h*0.75),r:rand(h*0.12,h*0.22),col:cols[i%cols.length],phase:rand(0,Math.PI*2),sway:rand(0.008,0.018)})),
-    butterflies: Array.from({length:4},()=>({x:rand(0,w),y:rand(0,h),dx:rand(-0.35,0.35),dy:rand(-0.2,0.2),r:h*0.14,phase:rand(0,Math.PI*2),hue:rand(260,340)})),
-    hummingbirds: Array.from({length:2},()=>({
-      x:rand(0,w), baseY:rand(h*0.2,h*0.75), r:h*0.2,
-      dx:rand(-0.4,0.4), phase:rand(0,Math.PI*2), hue:rand(120,160),
-    })),
-  };
+// A garden that grows: stems rise and flowers open one after another, then sway,
+// while hummingbirds visit the blooms and butterflies drift past.
+function bloomHead(c, x, y, r, kind, col, open) {
+  c.save(); c.translate(x, y);
+  if (kind === 'tulip') {
+    const sp = 0.25 + open*0.75;
+    const petal = (dx, lean, shade) => { c.save(); c.rotate(lean*sp); c.fillStyle = shade; c.beginPath(); c.moveTo(0, r*0.5);
+      c.bezierCurveTo(-r*0.7 + dx, r*0.3, -r*0.6 + dx, -r*0.7, dx, -r*1.1); c.bezierCurveTo(r*0.6 + dx, -r*0.7, r*0.7 + dx, r*0.3, 0, r*0.5); c.fill(); c.restore(); };
+    petal(-r*0.25, -0.35, col[1]); petal(r*0.25, 0.35, col[1]); petal(0, 0, col[0]);
+  } else if (kind === 'rose') {
+    const s = r*(0.55 + open*0.45);
+    c.fillStyle = col[1]; for (let i = 0; i < 6; i++) { const a = i/6*TAU; c.beginPath(); c.arc(Math.cos(a)*s*0.55, Math.sin(a)*s*0.55, s*0.55, 0, TAU); c.fill(); }
+    c.fillStyle = col[0]; c.beginPath(); c.arc(0, 0, s*0.78, 0, TAU); c.fill();
+    c.strokeStyle = col[1]; c.lineWidth = s*0.14; for (const [rr, a] of [[0.55, 0.3], [0.36, 2.4], [0.18, 4.4]]) { c.beginPath(); c.arc(0, 0, s*rr, a, a + 4.1); c.stroke(); }
+  } else {
+    const n = 10, len = r*(0.35 + open*0.85);
+    for (let i = 0; i < n; i++) { c.save(); c.rotate(i/n*TAU); c.fillStyle = i % 2 ? col[0] : col[1]; c.beginPath(); c.ellipse(0, -len*0.62, r*0.26, len*0.6, 0, 0, TAU); c.fill(); c.restore(); }
+    c.fillStyle = '#f7b500'; c.beginPath(); c.arc(0, 0, r*0.38, 0, TAU); c.fill();
+    c.fillStyle = '#c98700'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(Math.cos(i*1.26)*r*0.17, Math.sin(i*1.26)*r*0.17, r*0.07, 0, TAU); c.fill(); }
+  }
+  c.restore();
 }
+function hummer(c, x, y, k, dir, t) {
+  c.save(); c.translate(x, y); c.scale(dir*k, k);
+  const wing = Math.sin(t*55);
+  const blur = (a, alpha) => { c.save(); c.rotate(a); c.fillStyle = `rgba(150,205,215,${alpha})`; c.beginPath(); c.ellipse(-1, -8, 3.2, 9, -0.35, 0, TAU); c.fill(); c.restore(); };
+  blur(-0.5 + wing*0.7, 0.35); 
+  c.fillStyle = '#0f6b4a'; c.beginPath(); c.moveTo(-6, 0); c.lineTo(-15, 4); c.lineTo(-13, -1); c.closePath(); c.fill();   // tail
+  const g = c.createLinearGradient(0, -5, 0, 5); g.addColorStop(0, '#1fbf82'); g.addColorStop(0.55, '#12966e'); g.addColorStop(1, '#e9f3ea');
+  c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 8, 4.6, -0.25, 0, TAU); c.fill();
+  c.fillStyle = '#149a72'; c.beginPath(); c.arc(7, -3.4, 3.7, 0, TAU); c.fill();
+  c.fillStyle = '#d42a55'; c.beginPath(); c.ellipse(7.6, -1, 2.8, 1.9, -0.3, 0, TAU); c.fill();   // ruby throat
+  c.strokeStyle = '#333'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(10, -3.6); c.lineTo(19, -2.6); c.stroke();
+  c.fillStyle = '#111'; c.beginPath(); c.arc(8.2, -4.2, 0.85, 0, TAU); c.fill();
+  blur(0.1 - wing*0.8, 0.6);
+  c.restore();
+}
+function gardenScene(w, h) {
+  const k = h/48;
+  const tufts = grass(w, h, k, Math.round(w/4.5));
+  const COLS = { tulip: [['#ff5c93','#e0316d'], ['#ffb02e','#ef8a00'], ['#c58bff','#9d5be8'], ['#ff6b5e','#e0372b']],
+                 rose: [['#e8335d','#b01640'], ['#ff8fb0','#e4577f']],
+                 daisy: [['#ffffff','#e4e6f5'], ['#ffc4dc','#ff9cc2'], ['#d6c2ff','#b99bf5']] };
+  // beds: dense at the ends, a few low blooms through the middle so text stays clear
+  const spots = [];
+  for (let x = 8*k; x < w - 6*k; ) {
+    const edge = Math.min(x, w - x) < w*0.17;
+    spots.push({ x: x + rand(-3,3)*k, edge });
+    x += (edge ? rand(24,32) : rand(42,75))*k;
+  }
+  const plants = spots.map((s) => {
+    const kind = ['tulip','daisy','rose'][Math.floor(rand(0,3))];
+    return { x: s.x, kind, col: COLS[kind][Math.floor(rand(0, COLS[kind].length))], tall: (s.edge ? rand(17,32) : rand(9,15))*k,
+      r: (s.edge ? rand(5,7.5) : rand(3.8,5))*k, p: rand(0,TAU), delay: (Math.min(s.x, w - s.x)/w)*5 + rand(0,0.6), edge: s.edge, head: { x: s.x, y: h } };
+  });
+  const birds = [[0, 1], [1, -1]].map(([i, dir]) => ({ x: i ? w + 30*k : -30*k, y: h*0.3, dir, target: null, wait: 0, side: i }));
+  const flies = [28, 275, 205].map((hue) => ({ x: rand(0,w), y: h*rand(0.2,0.5), v: rand(12,22)*k*(Math.random() < 0.5 ? -1 : 1), hue, p: rand(0,TAU) }));
+  const petals = [];
+  const pick = (side) => { const list = plants.filter((q) => q.edge && (side ? q.x > w/2 : q.x < w/2)); return list[Math.floor(rand(0,list.length))]; };
 
-function drawMothersDay(ctx, w, h, t, s) {
-  for (const f of s.flowers) drawFlower(ctx, f.x, f.baseY+Math.sin(t*f.sway+f.phase)*h*0.05, f.r, f.col);
-  for (const b of s.butterflies) {
-    b.x+=b.dx+Math.sin(t*0.02+b.phase)*0.3; b.y+=b.dy+Math.sin(t*0.028+b.phase+1)*0.2;
-    if (b.x>w+b.r) b.x=-b.r; if (b.x<-b.r) b.x=w+b.r;
-    if (b.y>h+b.r) b.y=-b.r; if (b.y<-b.r) b.y=h+b.r;
-    drawButterfly(ctx,b.x,b.y,b.r,t*0.18+b.phase,b.hue);
-  }
-  for (const hb of s.hummingbirds) {
-    hb.x += hb.dx + Math.sin(t*0.022+hb.phase)*0.4;
-    const hy = hb.baseY + Math.sin(t*0.035+hb.phase)*h*0.08;
-    if (hb.x>w+hb.r) hb.x=-hb.r; if (hb.x<-hb.r) hb.x=w+hb.r;
-    drawHummingbird(ctx, hb.x, hy, hb.r, t);
-  }
+  return (c, dt, t) => {
+    tufts(c, t, 0);
+    for (const q of plants) {
+      const g = Math.min(1, Math.max(0, (t - q.delay)/2.2)); if (g <= 0) continue;
+      const grow = 1 - Math.pow(1 - Math.min(1, g/0.7), 3), open = Math.max(0, (g - 0.55)/0.45);
+      const sway = Math.sin(t*1.1 + q.p)*2.2*k*grow, tx = q.x + sway, ty = h - q.tall*grow;
+      q.head = { x: tx, y: ty };
+      c.strokeStyle = '#3b8f3a'; c.lineWidth = 1.6*k; c.lineCap = 'round'; c.beginPath(); c.moveTo(q.x, h); c.quadraticCurveTo(q.x - sway*0.4, h - q.tall*grow*0.55, tx, ty); c.stroke();
+      c.fillStyle = '#4aa844';
+      for (const d of [-1, 1]) { c.save(); c.translate(q.x, h - q.tall*grow*(d > 0 ? 0.28 : 0.45)); c.rotate(d*0.7); c.beginPath(); c.ellipse(d*5*k*grow, 0, 5.5*k*grow, 1.9*k*grow, 0, 0, TAU); c.fill(); c.restore(); }
+      bloomHead(c, tx, ty, q.r*(0.45 + 0.55*grow), q.kind, q.col, open);
+    }
+    tufts(c, t, 1);
+    if (petals.length < 14 && Math.random() < dt*2.2) petals.push({ x: rand(0,w), y: -5, v: rand(7,13)*k, rot: rand(0,TAU), s: rand(1.8,3)*k, col: ['#ff9cc2','#ffd0e2','#d6c2ff'][Math.floor(rand(0,3))] });
+    for (let i = petals.length-1; i >= 0; i--) { const q = petals[i]; q.y += q.v*dt; q.x += Math.sin(t + q.rot)*9*k*dt; q.rot += dt*1.5; if (q.y > h+5) { petals.splice(i,1); continue; } c.fillStyle = q.col; c.beginPath(); c.ellipse(q.x, q.y, q.s, q.s*0.6, q.rot, 0, TAU); c.fill(); }
+    for (const f of flies) { f.x += f.v*dt; if (f.x > w+10) f.x = -10; if (f.x < -10) f.x = w+10; butterfly(c, f.x, f.y + Math.sin(t*2.1 + f.p)*8*k, 6.5*k, t + f.p, f.hue); }
+    // each hummingbird darts to a bloom on its side, hovers, then picks another
+    for (const b of birds) {
+      if (t < 4) continue;
+      if (!b.target) b.target = pick(b.side);
+      if (!b.target) continue;
+      const hd = b.target.head; b.dir = b.wait > 0 ? b.dir : (hd.x >= b.x ? 1 : -1);
+      const gx = hd.x - b.dir*19*k, gy = Math.max(9*k, hd.y - 1*k), ease = 1 - Math.pow(0.04, dt);
+      b.x += (gx - b.x)*ease; b.y += (gy - b.y)*ease;
+      if (Math.hypot(gx - b.x, gy - b.y) < 4*k) { b.wait += dt; if (b.wait > 2.4) { b.target = pick(b.side); b.wait = 0; } }
+      hummer(c, b.x, b.y + Math.sin(t*7 + b.side*2)*1.2*k, k*0.95, b.dir, t);
+    }
+  };
 }
 
 // ─── Memorial Day ─────────────────────────────────────────────────────────────
@@ -1452,7 +1440,7 @@ const DRAW_MAP = {
   valentines:   timedScene(valArrow),
   stpatricks:   timedScene(patMeadow),
   easter:       timedScene(easterScene),
-  mothersday:   { init: initMothersDay,   draw: drawMothersDay },
+  mothersday:   timedScene(gardenScene),
   memorialday:  { init: initMemorialDay,  draw: drawMemorialDay },
   fathersday:   { init: initFathersDay,   draw: drawFathersDay },
   july4:        { init: initJuly4,        draw: drawJuly4 },

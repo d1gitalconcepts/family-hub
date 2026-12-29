@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.6';
+export const APP_VERSION = '1.24.7';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.7',
+    date: 'December 2026',
+    notes: [
+      'New Mother\'s Day scene: a garden that blooms, with hummingbirds, butterflies and drifting petals',
+    ],
+  },
   {
     version: '1.24.6',
     date: 'December 2026',
