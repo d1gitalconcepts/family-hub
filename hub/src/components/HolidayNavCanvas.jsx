@@ -159,34 +159,6 @@ function fireworkBurst(ctx, cx, cy, r, progress, hue) {
   ctx.beginPath(); ctx.arc(cx, cy, r*0.08*(1-progress), 0, Math.PI*2); ctx.fill();
 }
 
-function lawnmower(ctx, cx, cy, r) {
-  ctx.fillStyle = 'rgba(30,30,30,0.88)';
-  ctx.beginPath(); ctx.arc(cx-r*0.6, cy+r*0.45, r*0.28, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx+r*0.6, cy+r*0.45, r*0.28, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = 'rgba(160,160,160,0.8)';
-  ctx.beginPath(); ctx.arc(cx-r*0.6, cy+r*0.45, r*0.14, 0, Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx+r*0.6, cy+r*0.45, r*0.14, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = 'rgba(180,30,30,0.88)';
-  ctx.beginPath(); ctx.roundRect(cx-r*0.85, cy-r*0.1, r*1.7, r*0.6, r*0.12); ctx.fill();
-  ctx.fillStyle = 'rgba(130,20,20,0.9)';
-  ctx.beginPath(); ctx.roundRect(cx-r*0.5, cy-r*0.42, r, r*0.38, r*0.1); ctx.fill();
-  ctx.strokeStyle = 'rgba(60,60,60,0.85)'; ctx.lineWidth = r*0.1; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(cx+r*0.5,cy-r*0.35); ctx.lineTo(cx+r*0.85,cy-r*1.0); ctx.lineTo(cx+r*1.3,cy-r*1.0); ctx.stroke();
-  ctx.strokeStyle = 'rgba(80,80,80,0.8)'; ctx.lineWidth = r*0.08;
-  ctx.beginPath(); ctx.moveTo(cx-r*0.42,cy-r*0.38); ctx.lineTo(cx-r*0.42,cy-r*0.62); ctx.stroke();
-}
-
-function grill(ctx, cx, cy, r) {
-  ctx.strokeStyle = 'rgba(60,60,60,0.8)'; ctx.lineWidth = r*0.1;
-  ctx.beginPath(); ctx.moveTo(cx-r*0.5,cy+r*0.5); ctx.lineTo(cx-r*0.7,cy+r*1.1); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx+r*0.5,cy+r*0.5); ctx.lineTo(cx+r*0.7,cy+r*1.1); ctx.stroke();
-  ctx.fillStyle = 'rgba(30,30,30,0.88)';
-  ctx.beginPath(); ctx.arc(cx,cy,r*0.7,0,Math.PI); ctx.lineTo(cx-r*0.7,cy); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx,cy,r*0.7,Math.PI,0); ctx.fill();
-  ctx.fillStyle = 'rgba(100,100,100,0.8)';
-  ctx.beginPath(); ctx.roundRect(cx-r*0.15,cy-r*0.8,r*0.3,r*0.15,4); ctx.fill();
-}
-
 // ─── Halloween ────────────────────────────────────────────────────────────────
 
 function initHalloween(w, h) {
@@ -1222,34 +1194,86 @@ function poppyScene(w, h) {
 
 // ─── Father's Day ─────────────────────────────────────────────────────────────
 
-function initFathersDay(w, h) {
-  return { mower:{x:-h*0.8,dx:0.45}, smokePuffs:[], golfBall:{x:w*0.72} };
-}
+// Dad's Saturday: mowing stripes into the lawn, burgers on the grill, and a
+// golf putt that finds the cup.
+function yardScene(w, h) {
+  const k = h/48, ground = h - 9*k;
+  const from = w*0.03, to = w*0.62;
+  const blades = Array.from({ length: Math.round((to - from)/(2.2*k)) }, (_, i) => ({ x: from + i*2.2*k + rand(-1,1)*k, len: rand(4,9)*k, lean: rand(-2,2)*k, cut: false }));
+  const clippings = [], smoke = [];
+  let x = from, dir = 1, pass = 0;
+  const stripes = [];   // mown segments: [start, end, shade]
 
-function drawFathersDay(ctx, w, h, t, s) {
-  ctx.fillStyle='rgba(40,140,40,0.55)'; ctx.fillRect(0,h*0.88,w,h*0.12);
-  grill(ctx, w*0.9, h*0.65, h*0.28);
+  function line(c, x1, y1, x2, y2, width, col) { c.strokeStyle = col; c.lineWidth = width*k; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+  function disc(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
 
-  if (t%40===0) s.smokePuffs.push({x:w*0.9,y:h*0.35,r:h*0.06,alpha:0.45,vy:-0.3,vx:rand(-0.1,0.1)});
-  s.smokePuffs = s.smokePuffs.filter(p=>p.alpha>0.02);
-  for (const p of s.smokePuffs) {
-    p.y+=p.vy; p.x+=p.vx; p.r+=0.18; p.alpha*=0.985;
-    ctx.fillStyle=`rgba(160,155,150,${p.alpha.toFixed(2)})`; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+  function dad(c, mx, t) {      // pushing the mower, facing right in local space
+    c.save(); c.translate(mx, ground); c.scale(dir*k, k);
+    const step = Math.sin(t*7);
+    const L = (x1,y1,x2,y2,wd,col) => { c.strokeStyle = col; c.lineWidth = wd; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); };
+    L(-24, -12, -24 + step*5, 1, 3.4, '#3d5a80'); L(-24, -12, -24 - step*5, 1, 3.4, '#2f4766');       // legs
+    L(-24, -13, -20, -24, 7, '#e0663f');                                                                 // shirt
+    L(-20, -22, -12, -15, 2.6, '#e8b48f');                                                              // arm
+    disc(c, -18.5, -30, 5, '#e8b48f'); c.fillStyle = '#2b6fb3'; c.beginPath(); c.arc(-18.5, -31.5, 5, Math.PI, 0); c.fill(); L(-15, -31.6, -11, -31.2, 1.8, '#2b6fb3');   // head and cap
+    L(-13, -15, -1, -5, 1.8, '#555');                                                                    // handle
+    c.fillStyle = '#d7322b'; c.beginPath(); c.roundRect(-3, -9, 19, 7, 3); c.fill();                     // deck
+    c.fillStyle = '#3a3a3a'; c.beginPath(); c.roundRect(2, -13, 8, 5, 2); c.fill();                       // engine
+    for (const wx of [0, 13]) { c.fillStyle = '#222'; c.beginPath(); c.arc(wx, -1.5, 3.2, 0, TAU); c.fill(); c.fillStyle = '#bbb'; c.beginPath(); c.arc(wx, -1.5, 1.2, 0, TAU); c.fill(); }
+    c.restore();
   }
 
-  s.golfBall.x -= 0.12;
-  if (s.golfBall.x < w*0.5) s.golfBall.x = w*0.72;
-  ctx.fillStyle='rgba(245,245,245,0.95)'; ctx.beginPath(); ctx.arc(s.golfBall.x,h*0.9,h*0.06,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle='rgba(180,180,180,0.4)';
-  for (let i=0; i<6; i++) {
-    const a=(i/6)*Math.PI*2+t*0.01;
-    ctx.beginPath(); ctx.arc(s.golfBall.x+Math.cos(a)*h*0.04,h*0.9+Math.sin(a)*h*0.04,h*0.012,0,Math.PI*2); ctx.fill();
-  }
+  return (c, dt, t) => {
+    // lawn
+    c.fillStyle = '#4f9a37'; c.fillRect(0, ground, w, h - ground);
+    for (const [a, b, shade] of stripes) { c.fillStyle = shade ? '#8ed05e' : '#63ad42'; c.fillRect(a, ground, b - a, h - ground); }
+    // mow: each pass lays its own stripe behind the mower, alternating shade
+    x += dir*42*k*dt;
+    const deck = x + dir*8*k;
+    let st = stripes[stripes.length - 1];
+    if (!st || st.pass !== pass) { st = Object.assign([deck, deck, pass % 2 === 0], { pass }); stripes.push(st); if (stripes.length > 2) stripes.shift(); }
+    st[0] = Math.min(st[0], deck); st[1] = Math.max(st[1], deck);
+    for (const b of blades) {
+      if (!b.cut && Math.abs(b.x - deck) < 7*k) { b.cut = true; clippings.push({ x: b.x, y: ground - 3*k, vx: -dir*rand(8,26)*k, vy: -rand(14,34)*k, age: 0 }); }
+      const len = b.cut ? 1.6*k : b.len;
+      line(c, b.x, ground + k, b.x + (b.cut ? 0 : b.lean + Math.sin(t*1.5 + b.x*0.05)*k), ground - len, 1.1, b.cut ? '#5aa23a' : '#3f8a2c');
+    }
+    if ((dir > 0 && x > to) || (dir < 0 && x < from)) { dir = -dir; pass++; for (const b of blades) { b.cut = false; b.len = rand(4,8)*k; } }
+    for (let i = clippings.length - 1; i >= 0; i--) { const p = clippings[i]; p.age += dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 80*k*dt; if (p.age > 0.7) { clippings.splice(i,1); continue; } line(c, p.x, p.y, p.x + 2*k, p.y - k, 1, '#7cc04f'); }
+    dad(c, x, t);
 
-  s.mower.x += s.mower.dx;
-  if (s.mower.x > w+h*0.8) s.mower.x = -h*0.8;
-  ctx.fillStyle='rgba(55,160,55,0.3)'; ctx.fillRect(0,h*0.88,s.mower.x,h*0.12);
-  lawnmower(ctx, s.mower.x, h*0.88 - h*0.38*0.45, h*0.38);
+    // grill
+    const gx = w*0.73, gy = ground - 12*k;
+    line(c, gx - 7*k, gy + 6*k, gx - 11*k, h - 2*k, 1.8, '#444'); line(c, gx + 7*k, gy + 6*k, gx + 11*k, h - 2*k, 1.8, '#444');
+    for (let i = 0; i < 6; i++) { const fx = gx - 10*k + i*4*k, tall = (4 + 3*Math.abs(Math.sin(t*9 + i*2.1)))*k; c.fillStyle = i % 2 ? '#ffb020' : '#ff6a1a'; c.beginPath(); c.moveTo(fx - 2.4*k, gy); c.quadraticCurveTo(fx, gy - tall*1.6, fx + 2.4*k, gy); c.fill(); }
+    for (const dx of [-8, 0, 8]) { c.fillStyle = '#7a3f1f'; c.beginPath(); c.roundRect(gx + (dx - 3.2)*k, gy - 4*k, 6.4*k, 3*k, 1.4*k); c.fill(); }
+    line(c, gx - 14*k, gy - k, gx + 14*k, gy - k, 1, '#999');
+    c.fillStyle = '#2a2a2e'; c.beginPath(); c.arc(gx, gy, 14*k, 0, Math.PI); c.fill();
+    line(c, gx - 14*k, gy, gx + 14*k, gy, 1.6, '#55555c');
+    if (smoke.length < 14 && Math.random() < dt*5) smoke.push({ x: gx + rand(-8,8)*k, y: gy - 8*k, age: 0, p: rand(0,TAU) });
+    for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.age += dt; s.y -= 11*k*dt; s.x += (5 + Math.sin(s.age*2 + s.p)*5)*k*dt; if (s.age > 2.6) { smoke.splice(i,1); continue; } disc(c, s.x, s.y, (2 + s.age*2.4)*k, `rgba(150,155,165,${0.38*(1 - s.age/2.6)})`); }
+
+    // putting green
+    const hx = w*0.955, bx = w*0.85;
+    c.fillStyle = '#7fd05c'; c.beginPath(); c.ellipse((hx + bx)/2, ground + 2.5*k, (hx - bx)/2 + 16*k, 4*k, 0, 0, TAU); c.fill();
+    c.fillStyle = '#14300f'; c.beginPath(); c.ellipse(hx, ground + 2*k, 3.4*k, 1.3*k, 0, 0, TAU); c.fill();
+    line(c, hx, ground + 2*k, hx, ground - 26*k, 1.3, '#8a8f98');
+    c.fillStyle = '#d7322b'; c.beginPath(); c.moveTo(hx, ground - 26*k); c.quadraticCurveTo(hx + 8*k, ground - 25*k + Math.sin(t*5)*1.5*k, hx + 14*k, ground - 22*k + Math.sin(t*5 - 1)*2*k); c.lineTo(hx, ground - 18*k); c.fill();
+    const cyc = t % 6;
+    const swing = cyc < 1 ? 0 : cyc < 1.5 ? -(cyc - 1)*1.4 : cyc < 1.7 ? -0.7 + (cyc - 1.5)*5.5 : cyc < 2.6 ? 0.4 : Math.max(0, 0.4 - (cyc - 2.6));
+    // the golfer: feet either side, arms following the putter
+    const gxp = bx - 13*k, sy = ground - 25*k;
+    line(c, gxp - k, ground - 13*k, gxp - 4*k, ground + 2*k, 3.2, '#3d5a80'); line(c, gxp - k, ground - 13*k, gxp + 3*k, ground + 2*k, 3.2, '#2f4766');
+    line(c, gxp - k, ground - 14*k, gxp + 2*k, sy, 7, '#3f9d6e');
+    line(c, gxp + 2*k, sy + 2*k, bx - 5*k - swing*4*k, ground - 19*k, 2.4, '#e8b48f');
+    disc(c, gxp + 4*k, sy - 6*k, 5*k, '#e8b48f');
+    c.fillStyle = '#d7322b'; c.beginPath(); c.arc(gxp + 4*k, sy - 7.5*k, 5*k, Math.PI, 0); c.fill(); line(c, gxp + 7*k, sy - 7.6*k, gxp + 11*k, sy - 7.2*k, 1.8, '#d7322b');
+    c.save(); c.translate(bx - 6*k, ground - 24*k); c.rotate(-swing*0.8);
+    line(c, 0, 0, 4*k, 24*k, 1.3, '#888'); line(c, 2.5*k, 24.5*k, 6.5*k, 24.5*k, 3, '#666'); c.restore();
+    const roll = cyc < 1.6 ? 0 : Math.min(1, (cyc - 1.6)/2.2), ease = 1 - (1 - roll)*(1 - roll);
+    const sink = cyc > 3.8 ? Math.max(0, 1 - (cyc - 3.8)/0.25) : 1;
+    if (sink > 0) disc(c, bx + (hx - bx)*ease, ground + 0.5*k + (1 - sink)*2*k, 2.3*k*sink, '#fff');
+    if (cyc > 4 && cyc < 5) for (let i = 0; i < 7; i++) { const a = Math.PI + i/6*Math.PI, u = cyc - 4; disc(c, hx + Math.cos(a)*u*18*k, ground + Math.sin(a)*u*22*k + u*u*10*k, 1.3*k, `rgba(255,200,40,${1 - u})`); }
+  };
 }
 
 // ─── Fourth of July ───────────────────────────────────────────────────────────
@@ -1471,7 +1495,7 @@ const DRAW_MAP = {
   easter:       timedScene(easterScene),
   mothersday:   timedScene(gardenScene),
   memorialday:  timedScene(poppyScene),
-  fathersday:   { init: initFathersDay,   draw: drawFathersDay },
+  fathersday:   timedScene(yardScene),
   july4:        { init: initJuly4,        draw: drawJuly4 },
   thanksgiving: { init: initThanksgiving, draw: drawThanksgiving },
 };

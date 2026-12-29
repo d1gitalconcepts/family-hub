@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.8';
+export const APP_VERSION = '1.24.9';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.9',
+    date: 'December 2026',
+    notes: [
+      'New Father\'s Day scene: mowing stripes into the lawn, burgers on the grill and a golf putt',
+    ],
+  },
   {
     version: '1.24.8',
     date: 'December 2026',
