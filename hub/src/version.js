@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.10';
+export const APP_VERSION = '1.24.11';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.11',
+    date: 'December 2026',
+    notes: [
+      'New Halloween scene: flickering jack-o-lanterns, a witch crossing the moon, bats, a ghost and a spider',
+    ],
+  },
   {
     version: '1.24.10',
     date: 'December 2026',

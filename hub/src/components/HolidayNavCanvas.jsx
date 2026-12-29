@@ -82,46 +82,6 @@ export const HOLIDAYS = [
 
 function rand(min, max) { return min + Math.random() * (max - min); }
 
-function pumpkin(ctx, cx, cy, r) {
-  const segs = [[-r * 0.38, r * 0.88, r * 0.62], [0, r, r * 0.78], [r * 0.38, r * 0.88, r * 0.62]];
-  ctx.fillStyle = 'rgba(230,100,20,0.88)';
-  for (const [dx, rx, ry] of segs) {
-    ctx.beginPath(); ctx.ellipse(cx + dx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(60,100,30,0.9)';
-  ctx.beginPath(); ctx.roundRect(cx - r * 0.08, cy - r - r * 0.18, r * 0.16, r * 0.22, 2); ctx.fill();
-  ctx.fillStyle = 'rgba(30,15,5,0.85)';
-  ctx.beginPath(); ctx.moveTo(cx - r*0.32, cy - r*0.18); ctx.lineTo(cx - r*0.16, cy - r*0.38); ctx.lineTo(cx - r*0.06, cy - r*0.18); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(cx + r*0.06, cy - r*0.18); ctx.lineTo(cx + r*0.22, cy - r*0.38); ctx.lineTo(cx + r*0.38, cy - r*0.18); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(cx - r*0.35, cy + r*0.2); ctx.lineTo(cx - r*0.22, cy + r*0.38); ctx.lineTo(cx - r*0.08, cy + r*0.22); ctx.lineTo(cx + r*0.08, cy + r*0.38); ctx.lineTo(cx + r*0.22, cy + r*0.22); ctx.lineTo(cx + r*0.35, cy + r*0.38); ctx.lineTo(cx + r*0.42, cy + r*0.2); ctx.fill();
-}
-
-function ghost(ctx, cx, cy, r, alpha) {
-  ctx.save(); ctx.globalAlpha = alpha;
-  ctx.fillStyle = 'rgba(240,240,255,0.92)';
-  ctx.beginPath(); ctx.arc(cx, cy - r * 0.2, r, Math.PI, 0); ctx.lineTo(cx + r, cy + r * 0.5);
-  for (let i = 3; i >= 0; i--) {
-    ctx.lineTo(cx + r - (2 * r / 3) * i, cy + r * 0.5 + (i % 2 === 0 ? r * 0.22 : -r * 0.22));
-  }
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(30,20,60,0.8)';
-  ctx.beginPath(); ctx.arc(cx - r * 0.3, cy - r * 0.15, r * 0.16, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx + r * 0.3, cy - r * 0.15, r * 0.16, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-
-function bat(ctx, cx, cy, r, flapPhase) {
-  const flap = Math.sin(flapPhase) * 0.4;
-  ctx.save(); ctx.translate(cx, cy);
-  ctx.fillStyle = 'rgba(25,10,45,0.85)';
-  ctx.beginPath(); ctx.moveTo(0,0); ctx.bezierCurveTo(-r,-r*(0.5+flap),-r*2.2,-r*(0.2+flap),-r*2.5,r*0.2); ctx.bezierCurveTo(-r*1.8,r*0.1,-r*0.8,r*0.3,0,0); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(0,0); ctx.bezierCurveTo( r,-r*(0.5+flap), r*2.2,-r*(0.2+flap), r*2.5,r*0.2); ctx.bezierCurveTo( r*1.8,r*0.1, r*0.8,r*0.3,0,0); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0,0,r*0.5,r*0.65,0,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-r*0.2,-r*0.4); ctx.lineTo(-r*0.35,-r*0.75); ctx.lineTo(-r*0.05,-r*0.45); ctx.fill();
-  ctx.beginPath(); ctx.moveTo( r*0.2,-r*0.4); ctx.lineTo( r*0.35,-r*0.75); ctx.lineTo( r*0.05,-r*0.45); ctx.fill();
-  ctx.restore();
-}
-
 function turkey(ctx, cx, cy, r) {
   const fanColors = ['#c84000','#e06000','#c86000','#a03000','#e08000'];
   for (let i = 0; i < 5; i++) {
@@ -145,45 +105,106 @@ function turkey(ctx, cx, cy, r) {
 
 // ─── Halloween ────────────────────────────────────────────────────────────────
 
-function initHalloween(w, h) {
-  return {
-    pumpkins: [
-      { x: w*0.08, y: h*0.72, r: h*0.34, rock: 0,    rockDir:  1, speed: 0.002 },
-      { x: w*0.18, y: h*0.78, r: h*0.26, rock: 0.3,  rockDir: -1, speed: 0.003 },
-      { x: w*0.91, y: h*0.74, r: h*0.31, rock: -0.2, rockDir:  1, speed: 0.0025 },
-    ],
-    ghosts: [
-      { x: w*0.42, baseY: h*0.42, r: h*0.28, dx: 0.18, phase: 0,   alpha: 0.88 },
-      { x: w*0.72, baseY: h*0.38, r: h*0.22, dx: -0.14, phase: 1.8, alpha: 0.75 },
-    ],
-    bats: [
-      { x: w*0.3,  y: h*0.35, r: h*0.10, dx:  0.9, flapPhase: 0.0 },
-      { x: w*0.6,  y: h*0.25, r: h*0.08, dx: -0.7, flapPhase: 1.2 },
-      { x: -h*0.3, y: h*0.40, r: h*0.09, dx:  0.6, flapPhase: 0.6 },
-    ],
-  };
+// Halloween night: flickering jack-o-lanterns, a witch crossing the moon, bats,
+// a ghost that peeks up now and then, and a spider on its thread.
+function jack(c, x, base, r, face, t, p) {
+  const flick = 0.82 + Math.sin(t*9 + p)*0.09 + Math.sin(t*23 + p*3)*0.06 + Math.random()*0.04;
+  const y = base - r*0.82;
+  const halo = c.createRadialGradient(x, y, r*0.4, x, y, r*2);
+  halo.addColorStop(0, `rgba(255,160,30,${0.34*flick})`); halo.addColorStop(1, 'rgba(255,140,20,0)');
+  c.fillStyle = halo; c.beginPath(); c.arc(x, y, r*2, 0, TAU); c.fill();
+  c.fillStyle = '#4f7d2a'; c.beginPath(); c.moveTo(x - r*0.14, y - r*0.72); c.quadraticCurveTo(x - r*0.05, y - r*1.2, x + r*0.28, y - r*1.18); c.lineTo(x + r*0.16, y - r*0.72); c.fill();
+  for (const [dx, rx, col] of [[-0.56, 0.52, '#d9600c'], [0.56, 0.52, '#d9600c'], [-0.3, 0.56, '#ee7412'], [0.3, 0.56, '#ee7412'], [0, 0.5, '#ff8a1f']]) {
+    c.fillStyle = col; c.beginPath(); c.ellipse(x + dx*r, y, rx*r, r*0.82, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(120,45,0,0.45)'; c.lineWidth = r*0.05; c.stroke();
+  }
+  c.fillStyle = `rgb(255,${Math.round(205 + 40*flick)},${Math.round(60 + 50*flick)})`;
+  const tri = (ax, ay, bx, by, cx, cy) => { c.beginPath(); c.moveTo(x + ax*r, y + ay*r); c.lineTo(x + bx*r, y + by*r); c.lineTo(x + cx*r, y + cy*r); c.closePath(); c.fill(); };
+  if (face === 0) { tri(-0.55,-0.08, -0.35,-0.42, -0.14,-0.08); tri(0.14,-0.08, 0.35,-0.42, 0.55,-0.08); }
+  else if (face === 1) { tri(-0.56,-0.38, -0.12,-0.2, -0.42,-0.04); tri(0.56,-0.38, 0.12,-0.2, 0.42,-0.04); }
+  else { for (const s of [-1, 1]) { c.beginPath(); c.arc(x + s*0.34*r, y - r*0.2, r*0.17, 0, TAU); c.fill(); } }
+  tri(-0.1,0.12, 0,-0.06, 0.1,0.12);
+  c.beginPath(); c.moveTo(x - r*0.62, y + r*0.2);
+  for (const [mx, my] of [[-0.4,0.36],[-0.27,0.25],[-0.12,0.44],[0.02,0.33],[0.16,0.46],[0.3,0.28],[0.42,0.38],[0.62,0.18],[0.4,0.56],[0.14,0.66],[-0.16,0.66],[-0.44,0.52]]) c.lineTo(x + mx*r, y + my*r);
+  c.closePath(); c.fill();
 }
-
-function drawHalloween(ctx, w, h, t, s) {
-  for (const b of s.bats) {
-    b.x += b.dx; b.flapPhase += 0.12;
-    if (b.x > w + h*0.3) b.x = -h*0.3;
-    if (b.x < -h*0.3)    b.x =  w + h*0.3;
-    bat(ctx, b.x, b.y, b.r, b.flapPhase);
+function nightBat(c, x, y, s, flap) {
+  c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = '#3a2457';
+  c.shadowColor = 'rgba(185,150,255,0.95)'; c.shadowBlur = 5;
+  for (const d of [-1, 1]) {
+    c.save(); c.scale(d, 1); c.rotate(-flap*0.55);
+    c.beginPath(); c.moveTo(1, -1); c.quadraticCurveTo(7, -7, 14, -3); c.quadraticCurveTo(11.5, -1.5, 11, 2); c.quadraticCurveTo(8.5, -0.5, 6.5, 2.5); c.quadraticCurveTo(4.5, 0.5, 1, 2.5); c.fill(); c.restore();
   }
-  for (const g of s.ghosts) {
-    g.x += g.dx;
-    if (g.x > w + g.r*2) g.x = -g.r*2;
-    if (g.x < -g.r*2)    g.x =  w + g.r*2;
-    ghost(ctx, g.x, g.baseY + Math.sin(t*0.022 + g.phase)*h*0.14, g.r, g.alpha);
-  }
-  for (const p of s.pumpkins) {
-    p.rock += p.speed * p.rockDir;
-    if (Math.abs(p.rock) > 0.18) p.rockDir *= -1;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rock);
-    pumpkin(ctx, 0, 0, p.r);
-    ctx.restore();
-  }
+  c.beginPath(); c.ellipse(0, 0.5, 2.4, 3.6, 0, 0, TAU); c.fill();
+  c.beginPath(); c.moveTo(-2.2, -2); c.lineTo(-1.6, -5.6); c.lineTo(0, -3); c.lineTo(1.6, -5.6); c.lineTo(2.2, -2); c.fill();
+  c.fillStyle = '#ffd23a'; for (const d of [-0.9, 0.9]) { c.beginPath(); c.arc(d, -1.4, 0.55, 0, TAU); c.fill(); }
+  c.restore();
+}
+function witch(c, x, y, k, t) {
+  c.save(); c.translate(x, y); c.scale(k, k); c.rotate(Math.sin(t*2.2)*0.05 - 0.05);
+  c.shadowColor = 'rgba(185,150,255,0.95)'; c.shadowBlur = 7;
+  const ink = '#1d1230'; c.fillStyle = ink; c.strokeStyle = ink; c.lineCap = 'round';
+  c.lineWidth = 1.6; c.beginPath(); c.moveTo(-22, 5); c.lineTo(18, 1); c.stroke();               // broom
+  c.fillStyle = '#b9832f'; c.beginPath(); c.moveTo(-19, 4.6); c.lineTo(-33, 0 + Math.sin(t*11)); c.lineTo(-31, 6); c.lineTo(-33, 11 - Math.sin(t*11)); c.closePath(); c.fill();
+  c.fillStyle = ink;
+  c.beginPath(); c.moveTo(-3, -9); c.quadraticCurveTo(-12, -6, -20, -8 + Math.sin(t*9)*2.5); c.quadraticCurveTo(-13, -1, -9, 3); c.lineTo(4, 2); c.lineTo(3, -8); c.fill();   // cape
+  c.lineWidth = 2.2; c.beginPath(); c.moveTo(0, 2); c.lineTo(6, 6); c.lineTo(10, 9); c.stroke();    // leg
+  c.lineWidth = 1.7; c.beginPath(); c.moveTo(0, -6); c.lineTo(9, 0); c.stroke();                   // arm
+  c.fillStyle = '#8fc46a'; c.beginPath(); c.arc(1.5, -12, 3.4, 0, TAU); c.fill();
+  c.beginPath(); c.moveTo(4, -13); c.lineTo(7.6, -11.4); c.lineTo(4, -10.6); c.fill();             // nose
+  c.fillStyle = ink; c.beginPath(); c.ellipse(1, -14.6, 6.6, 1.5, -0.12, 0, TAU); c.fill();
+  c.beginPath(); c.moveTo(-3, -15); c.quadraticCurveTo(-2, -22, -9, -23.5); c.quadraticCurveTo(1, -24, 4.6, -15.6); c.fill();
+  c.restore();
+}
+function peekGhost(c, x, y, k, t) {
+  c.save(); c.translate(x, y); c.scale(k, k);
+  c.fillStyle = 'rgba(255,255,255,0.95)'; c.strokeStyle = 'rgba(110,110,160,0.55)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(-9, 20); c.lineTo(-9, 0); c.bezierCurveTo(-9, -13, 9, -13, 9, 0); c.lineTo(9, 20);
+  for (let i = 0; i < 4; i++) c.quadraticCurveTo(9 - i*4.5 - 2.25, 14 + Math.sin(t*5 + i)*2, 9 - (i+1)*4.5, 20);
+  c.fill(); c.stroke();
+  c.fillStyle = '#2b2440'; for (const d of [-3.2, 3.2]) { c.beginPath(); c.ellipse(d, -1.5, 1.5, 2.2, 0, 0, TAU); c.fill(); }
+  c.beginPath(); c.ellipse(0, 4.5, 1.8, 2.6, 0, 0, TAU); c.fill();
+  c.restore();
+}
+function spookyScene(w, h) {
+  const k = h/48;
+  const patch = [];
+  for (const [side, list] of [[0, [[16,12,0],[37,8,2],[55,9.5,1]]], [1, [[18,11,1],[40,9,0],[58,7,2]]]])
+    for (const [off, r, face] of list) patch.push({ x: side ? w - off*k : off*k, r: r*k, face, p: rand(0,TAU) });
+  const bats = Array.from({ length: Math.max(4, Math.round(w/190)) }, () => ({ x: rand(0,w), y: h*rand(0.12,0.5), v: rand(16,34)*k*(Math.random() < 0.5 ? -1 : 1), s: rand(0.55,0.95)*k, p: rand(0,TAU) }));
+  const fog = Array.from({ length: Math.round(w/55) }, () => ({ x: rand(0,w), y: h - rand(0,4)*k, r: rand(22,40)*k, v: rand(3,8)*k }));
+  const spots = [0.27, 0.55, 0.74];
+  return (c, dt, t) => {
+    // moon
+    const mx = w*0.82, my = 16*k, mr = 12*k;
+    const glow = c.createRadialGradient(mx, my, mr, mx, my, mr*2.4); glow.addColorStop(0, 'rgba(255,205,90,0.45)'); glow.addColorStop(1, 'rgba(255,205,90,0)');
+    c.fillStyle = glow; c.beginPath(); c.arc(mx, my, mr*2.4, 0, TAU); c.fill();
+    c.fillStyle = '#ffd869'; c.beginPath(); c.arc(mx, my, mr, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(214,160,50,0.45)'; for (const [dx, dy, r] of [[-4,-3,2.8],[4,2,3.4],[-2,6,1.8]]) { c.beginPath(); c.arc(mx + dx*k, my + dy*k, r*k, 0, TAU); c.fill(); }
+    // witch flies right to left every 14 seconds, passing in front of the moon
+    const wu = (t % 14)/6.5;
+    if (wu < 1) witch(c, w + 40*k - wu*(w + 80*k), (26 + Math.sin(wu*TAU*2)*3)*k, k*0.95, t);
+    for (const b of bats) {
+      b.x += b.v*dt; if (b.x > w + 20*k) b.x = -20*k; if (b.x < -20*k) b.x = w + 20*k;
+      nightBat(c, b.x, b.y + Math.sin(t*2.6 + b.p)*5*k, b.s, Math.sin(t*13 + b.p));
+    }
+    // spider drops on its thread and climbs back
+    const sx = w*0.14, drop = (10 + 17*(0.5 - 0.5*Math.cos(t*0.8)))*k;
+    c.strokeStyle = 'rgba(140,140,160,0.8)'; c.lineWidth = 0.8*k; c.beginPath(); c.moveTo(sx, 0); c.lineTo(sx, drop); c.stroke();
+    c.save(); c.shadowColor = 'rgba(185,150,255,0.95)'; c.shadowBlur = 6;
+    c.strokeStyle = '#1d1230'; c.lineWidth = 0.9*k;
+    for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { const a = -0.7 + i*0.45, j = Math.sin(t*7 + i)*0.6*k; c.beginPath(); c.moveTo(sx, drop + 3*k); c.quadraticCurveTo(sx + d*5*k, drop + (a*4 - 1)*k, sx + d*7*k, drop + (3 + a*6)*k + j); c.stroke(); }
+    c.fillStyle = '#1d1230'; c.beginPath(); c.arc(sx, drop + 4*k, 3.4*k, 0, TAU); c.arc(sx, drop + 1*k, 2*k, 0, TAU); c.fill(); c.restore();
+    // a ghost rises somewhere, looks about, and sinks again
+    const cycle = t % 8, up = cycle < 4.5 ? Math.sin(Math.min(1, cycle/4.5)*Math.PI) : 0;
+    if (up > 0.02) peekGhost(c, w*spots[Math.floor(t/8) % spots.length] + Math.sin(t*2)*4*k, h + 14*k - Math.min(1, up*1.5)*28*k, k, t);
+    for (const f of fog) {
+      f.x += f.v*dt; if (f.x - f.r > w) f.x = -f.r;
+      const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); g.addColorStop(0, 'rgba(150,125,190,0.22)'); g.addColorStop(1, 'rgba(150,125,190,0)');
+      c.save(); c.translate(f.x, f.y); c.scale(1, 0.35); c.translate(-f.x, -f.y); c.fillStyle = g; c.beginPath(); c.arc(f.x, f.y, f.r, 0, TAU); c.fill(); c.restore();
+    }
+    for (const q of patch) jack(c, q.x, h - 1*k, q.r, q.face, t, q.p);
+  };
 }
 
 // ─── Christmas ────────────────────────────────────────────────────────────────
@@ -1486,7 +1507,7 @@ function golfScene(w, h) {
 
 const DRAW_MAP = {
   masters:      timedScene(golfScene),
-  halloween:    { init: initHalloween,    draw: drawHalloween },
+  halloween:    timedScene(spookyScene),
   christmas:    { init: initChristmas,    draw: drawChristmas },
   newyears:     { init: initNewYears,     draw: drawNewYears },
   valentines:   timedScene(valArrow),
