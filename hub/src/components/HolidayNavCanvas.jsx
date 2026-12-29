@@ -849,15 +849,80 @@ function getBallProgress() {
   return Math.min(1, Math.max(0, (Date.now() - dec31) / (jan1 - dec31)));
 }
 
-function initNewYears(w, h) {
-  return {
-    confetti: Array.from({ length: 60 }, () => ({
-      x: rand(0,w), y: rand(-h,h*2), vx: rand(-1,1), vy: rand(0.5,2),
-      r: rand(2,5), hue: Math.floor(rand(0,360)), alpha: rand(0.6,1), active: false,
-    })),
-    bursts: [],
-    midnight: false,
-  };
+// Fireworks: a rocket climbs, flashes, and throws sparks that slow, fall and fade. Timed in seconds.
+const NY_HUES = [45, 210, 330, 140, 275, 15];
+function makeShow() { return { rockets: [], sparks: [], flashes: [], next: 0 }; }
+// `launch` false lets what's in the air finish without sending up more.
+function stepShow(ctx, s, w, h, dt, time, launch) {
+  const k = h / 48;
+  if (launch && time > s.next) {
+    s.next = time + rand(0.45, 1.1);
+    s.rockets.push({ x: rand(w*0.08, w*0.92), y: h, ty: rand(h*0.22, h*0.55), v: rand(70, 100)*k, hue: NY_HUES[Math.floor(rand(0, NY_HUES.length))] });
+  }
+  ctx.lineCap = 'round';
+  for (const r of s.rockets) {
+    r.y -= r.v * dt;
+    ctx.strokeStyle = `hsla(${r.hue},90%,60%,0.8)`; ctx.lineWidth = 1.2*Math.sqrt(k);
+    ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x, r.y + 7*k); ctx.stroke();
+    if (r.y <= r.ty) {
+      r.done = true;
+      s.flashes.push({ x: r.x, y: r.y, age: 0, hue: r.hue });
+      const n = 54, hue2 = (r.hue + 40) % 360;
+      for (let i = 0; i < n; i++) {
+        const a = rand(0, Math.PI*2), inner = i % 3 === 0;
+        const sp = (inner ? rand(14, 32) : rand(50, 66)) * k;
+        s.sparks.push({ x: r.x, y: r.y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, hue: inner ? hue2 : r.hue, age: 0,
+          life: rand(0.9, 1.4), trail: [] });
+      }
+    }
+  }
+  s.rockets = s.rockets.filter(r => !r.done);
+  for (const f of s.flashes) {
+    f.age += dt; const a = Math.max(0, 1 - f.age / 0.35), R = 22*k;
+    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
+    g.addColorStop(0, `hsla(${f.hue},100%,75%,${a*0.7})`); g.addColorStop(1, `hsla(${f.hue},100%,60%,0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI*2); ctx.fill();
+  }
+  s.flashes = s.flashes.filter(f => f.age < 0.35);
+  const drag = Math.pow(0.12, dt), grav = 13 * k;
+  for (const p of s.sparks) {
+    p.age += dt; p.vx *= drag; p.vy = p.vy*drag + grav*dt;
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    p.trail.push([p.x, p.y, p.age]);
+    while (p.trail.length && p.age - p.trail[0][2] > 0.18) p.trail.shift();
+    const left = 1 - p.age / p.life;
+    if (left <= 0) continue;
+    const twinkle = left < 0.35 ? (Math.random() < 0.5 ? 0.3 : 1) : 1;
+    const a = Math.min(1, left*1.8) * twinkle;
+    ctx.strokeStyle = `hsla(${p.hue},95%,55%,${a*0.55})`; ctx.lineWidth = 1.1*Math.sqrt(k);
+    ctx.beginPath(); p.trail.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    ctx.fillStyle = `hsla(${p.hue},100%,60%,${a})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 1.1*Math.sqrt(k), 0, Math.PI*2); ctx.fill();
+  }
+  s.sparks = s.sparks.filter(p => p.age < p.life);
+}
+// Confetti: paper that flutters and flips, showing a paler back side.
+const NY_PAPER = [[45,95,55],[210,90,58],[335,85,60],[145,70,45],[270,75,62],[0,0,82]];
+function makePaper(w, h) {
+  const k = h / 48;
+  return Array.from({ length: Math.round(w / 11) }, () => ({
+    x: rand(0, w), y: rand(-h, 0), v: rand(9, 20)*k, c: NY_PAPER[Math.floor(rand(0, NY_PAPER.length))],
+    size: rand(3.2, 5.2)*Math.sqrt(k), rot: rand(0, 6.3), spin: rand(-2.5, 2.5), flip: rand(0, 6.3), rate: rand(3, 8), sway: rand(3, 10)*k,
+  }));
+}
+function stepPaper(ctx, bits, w, h, dt, time) {
+  for (const p of bits) {
+    p.y += p.v*dt; p.rot += p.spin*dt; p.flip += p.rate*dt;
+    if (p.y > h + 14) { p.y = -14; p.x = rand(0, w); }
+    const x = p.x + Math.sin(time*1.3 + p.rot) * p.sway, face = Math.cos(p.flip);
+    const [H, S, L] = p.c, col = `hsl(${H},${S}%,${face > 0 ? L : Math.min(90, L + 18)}%)`;
+    ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.max(0.12, Math.abs(face)));
+    ctx.fillStyle = col; ctx.fillRect(-p.size/2, -p.size*0.7, p.size, p.size*1.4); ctx.restore();
+  }
+}
+
+function initNewYears() {
+  return { show: makeShow(), paper: null, last: null, time: 0 };
 }
 
 // The ball is a geodesic sphere of triangular crystals that turns slowly,
@@ -940,20 +1005,15 @@ function drawNewYears(ctx, w, h, t, s, isTest) {
   const r = Math.min(h*0.32, 20);
   drawTimesSquareBall(ctx, bx, by, r, performance.now() / 1000);
 
-  if (isMidnight || (isTest && prog > 0.92)) {
-    if (!s.midnight) { s.midnight=true; for (const c of s.confetti) { c.active=true; c.y=rand(-h*0.5,0); } }
-    if (t%80<2 && s.bursts.length<6) s.bursts.push({x:rand(w*0.2,w*0.8),y:rand(h*0.1,h*0.7),startT:t,hue:Math.floor(rand(0,360))});
-  }
-  s.bursts = s.bursts.filter(b=>t-b.startT<120);
-  for (const b of s.bursts) fireworkBurst(ctx,b.x,b.y,h*0.7,(t-b.startT)/120,b.hue);
+  const ms = performance.now();
+  const dt = s.last === null ? 0 : Math.min(0.05, (ms - s.last) / 1000);
+  s.last = ms;
+  s.time += dt;
 
-  for (const c of s.confetti) {
-    if (!c.active) continue;
-    c.x+=c.vx; c.y+=c.vy; c.vx+=rand(-0.05,0.05);
-    if (c.y>h+5) { c.y=rand(-20,0); c.x=rand(0,w); }
-    ctx.fillStyle=`hsla(${c.hue},90%,65%,${c.alpha.toFixed(2)})`;
-    ctx.beginPath(); ctx.arc(c.x,c.y,c.r,0,Math.PI*2); ctx.fill();
-  }
+  const celebrating = isMidnight || (isTest && prog > 0.92);
+  if (celebrating && !s.paper) s.paper = makePaper(w, h);
+  stepShow(ctx, s.show, w, h, dt, s.time, celebrating);
+  if (s.paper) stepPaper(ctx, s.paper, w, h, dt, s.time);
 }
 
 // ─── Valentine's Day ──────────────────────────────────────────────────────────

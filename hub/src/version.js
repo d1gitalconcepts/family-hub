@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.2';
+export const APP_VERSION = '1.24.3';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.3',
+    date: 'December 2026',
+    notes: [
+      'New Year\'s midnight: rockets now climb and burst into falling sparks, and the confetti is fluttering paper',
+    ],
+  },
   {
     version: '1.24.2',
     date: 'December 2026',
