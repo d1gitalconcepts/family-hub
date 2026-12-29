@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.4';
+export const APP_VERSION = '1.24.5';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.5',
+    date: 'December 2026',
+    notes: [
+      'New Easter scene: painted eggs in a meadow, a hopping bunny, butterflies and a chick that hatches',
+    ],
+  },
   {
     version: '1.24.4',
     date: 'December 2026',

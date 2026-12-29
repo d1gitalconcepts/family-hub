@@ -290,33 +290,6 @@ function drawFlag(ctx, cx, cy, fw, fh, wavePhase) {
   }
 }
 
-function drawEgg(ctx, cx, cy, rx, ry, cols) {
-  const g = ctx.createLinearGradient(cx-rx,cy-ry,cx+rx,cy+ry);
-  g.addColorStop(0,cols[0]); g.addColorStop(1,cols[1]);
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.ellipse(cx,cy-ry*0.1,rx,ry,0,0,Math.PI*2); ctx.fill();
-  ctx.strokeStyle = `${cols[0]}88`; ctx.lineWidth = ry*0.18;
-  ctx.save(); ctx.beginPath(); ctx.ellipse(cx,cy-ry*0.1,rx,ry,0,0,Math.PI*2); ctx.clip();
-  for (let i=-2; i<=2; i++) { ctx.beginPath(); ctx.moveTo(cx-rx,cy-ry*0.1+i*ry*0.35); ctx.lineTo(cx+rx,cy-ry*0.1+i*ry*0.35); ctx.stroke(); }
-  ctx.restore();
-}
-
-function drawBunny(ctx, cx, cy, r) {
-  ctx.fillStyle = 'rgba(240,230,240,0.92)';
-  ctx.beginPath(); ctx.ellipse(cx-r*0.28,cy-r*1.1,r*0.18,r*0.55,-0.15,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(cx+r*0.28,cy-r*1.1,r*0.18,r*0.55, 0.15,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = 'rgba(240,180,190,0.75)';
-  ctx.beginPath(); ctx.ellipse(cx-r*0.28,cy-r*1.1,r*0.09,r*0.38,-0.15,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(cx+r*0.28,cy-r*1.1,r*0.09,r*0.38, 0.15,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = 'rgba(240,230,240,0.92)';
-  ctx.beginPath(); ctx.ellipse(cx,cy+r*0.3,r*0.75,r*0.9,0,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx,cy-r*0.15,r*0.55,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = 'rgba(230,160,170,0.9)'; ctx.beginPath(); ctx.arc(cx,cy-r*0.04,r*0.1,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = 'rgba(80,40,120,0.85)';
-  ctx.beginPath(); ctx.arc(cx-r*0.22,cy-r*0.26,r*0.1,0,Math.PI*2); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx+r*0.22,cy-r*0.26,r*0.1,0,Math.PI*2); ctx.fill();
-}
-
 // ─── Halloween ────────────────────────────────────────────────────────────────
 
 function initHalloween(w, h) {
@@ -1069,23 +1042,121 @@ function timedScene(make) {
 
 // ─── Easter ───────────────────────────────────────────────────────────────────
 
-function initEaster(w, h) {
-  const eggCols=[['#e84080','#f8a0c0'],['#40a8e8','#a0d8f8'],['#80d840','#c0f080'],['#f0c030','#f8e090'],['#a040e8','#d090f8']];
-  return {
-    eggs: Array.from({length:8},(_,i)=>({
-      x:rand(w*0.05,w*0.95), baseY:rand(h*0.35,h*0.72),
-      rx:rand(h*0.1,h*0.18), ry:rand(h*0.14,h*0.24),
-      col:eggCols[i%eggCols.length], phase:rand(0,Math.PI*2), bounce:rand(0.012,0.022),
-    })),
-    bunny:{x:-h*0.6,dx:0.35},
+const EGG_COLS = [['#ff8fb8','#fff'],['#7ec8ff','#ffe066'],['#b79cff','#fff'],['#ffd34d','#ff7a7a'],['#8be08b','#fff'],['#ffab6b','#7a5cff']];
+function eggPath(c, rx, ry) { // centred, narrower at the top
+  c.beginPath(); c.moveTo(0, -ry);
+  c.bezierCurveTo(rx*0.75, -ry, rx*1.08, -ry*0.15, rx, ry*0.25);
+  c.bezierCurveTo(rx*0.92, ry*0.78, rx*0.5, ry, 0, ry);
+  c.bezierCurveTo(-rx*0.5, ry, -rx*0.92, ry*0.78, -rx, ry*0.25);
+  c.bezierCurveTo(-rx*1.08, -ry*0.15, -rx*0.75, -ry, 0, -ry); c.closePath();
+}
+function paintedEgg(c, x, y, r, i, tilt = 0) {
+  const [base, trim] = EGG_COLS[i % EGG_COLS.length], rx = r, ry = r*1.3;
+  c.save(); c.translate(x, y); c.rotate(tilt);
+  c.fillStyle = base; eggPath(c, rx, ry); c.fill();
+  c.save(); eggPath(c, rx, ry); c.clip();
+  c.strokeStyle = trim; c.fillStyle = trim; c.lineWidth = r*0.2;
+  if (i % 3 === 0) { c.beginPath(); for (let j = 0; j <= 8; j++) { const px = -rx + j*rx/4, py = (j % 2 ? -1 : 1)*r*0.22; j ? c.lineTo(px,py) : c.moveTo(px,py); } c.stroke(); }
+  else if (i % 3 === 1) { for (const [dx,dy] of [[-0.5,-0.5],[0.35,-0.65],[0.1,0],[-0.45,0.55],[0.55,0.45]]) { c.beginPath(); c.arc(dx*rx, dy*ry, r*0.17, 0, TAU); c.fill(); } }
+  else { for (const dy of [-0.38, 0.32]) c.fillRect(-rx, dy*ry, rx*2, r*0.22); }
+  const g = c.createRadialGradient(-rx*0.35, -ry*0.4, r*0.1, 0, 0, ry*1.15);
+  g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(0.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,20,60,0.35)');
+  c.fillStyle = g; c.fillRect(-rx, -ry, rx*2, ry*2); c.restore(); c.restore();
+}
+function grass(w, h, k, n) {
+  const blades = Array.from({ length: n }, () => ({ x: rand(0,w), len: rand(5,12)*k, lean: rand(-3,3)*k, p: rand(0,TAU), col: `hsl(${rand(88,125)},${rand(45,65)}%,${rand(30,48)}%)` }));
+  return (c, t, part) => {
+    c.lineCap = 'round'; c.lineWidth = 1.3*k;
+    blades.forEach((b, i) => {
+      if (i % 2 !== part) return;
+      const sway = Math.sin(t*1.4 + b.p + b.x*0.015)*1.6*k;
+      c.strokeStyle = b.col; c.beginPath(); c.moveTo(b.x, h+1); c.quadraticCurveTo(b.x, h - b.len*0.6, b.x + b.lean + sway, h - b.len); c.stroke();
+    });
   };
 }
+function flower(c, x, y, r, col) {
+  c.fillStyle = col; for (let i = 0; i < 5; i++) { const a = i/5*TAU; c.beginPath(); c.arc(x + Math.cos(a)*r, y + Math.sin(a)*r, r*0.75, 0, TAU); c.fill(); }
+  c.fillStyle = '#ffcf33'; c.beginPath(); c.arc(x, y, r*0.65, 0, TAU); c.fill();
+}
+// A side-on bunny, feet at (x, y). air: 0 sitting … 1 top of a hop. dir: 1 faces right.
+function bunny(c, x, y, k, dir, air, t) {
+  c.save(); c.translate(x, y); c.scale(dir*k, k);
+  const fur = '#c9a583', dark = '#8a6a4e';
+  c.strokeStyle = dark; c.lineWidth = 0.8;
+  const oval = (cx,cy,rx,ry,rot,fill) => { c.fillStyle = fill; c.beginPath(); c.ellipse(cx,cy,rx,ry,rot,0,TAU); c.fill(); c.stroke(); };
+  const tilt = -0.35*air;
+  oval(9, -23 - air*1, 2.6, 8, 0.15 - air*0.9, '#b8926f');           // far ear
+  oval(8 + air*3, -3 + air*1, 3, 2, 0, fur);                        // front paw
+  oval(-1, -9, 11, 8, tilt, fur);                                    // body
+  oval(-6 - air*3, -5 + air*2, 6.5, 5, 0.3 + air*0.7, fur);          // haunch
+  oval(-5 - air*7, -1 + air*1, 6, 2.2, air*0.5, fur);                // back foot
+  oval(-12, -11, 4, 4, 0, '#fff');                                   // tail
+  oval(10, -15, 6.5, 6, 0, fur);                                     // head
+  oval(12.5, -24, 2.8, 8.5, 0.35 - air*1.0 + Math.sin(t*3)*0.04, fur); // near ear
+  c.fillStyle = '#f2a7b5'; c.beginPath(); c.ellipse(12.5, -24, 1.2, 6, 0.35 - air*1.0 + Math.sin(t*3)*0.04, 0, TAU); c.fill();
+  c.fillStyle = '#2a1c12'; c.beginPath(); c.arc(12, -16.5, 1.3, 0, TAU); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(12.4, -17, 0.45, 0, TAU); c.fill();
+  c.fillStyle = '#e8798e'; c.beginPath(); c.arc(16.3, -14, 1.1, 0, TAU); c.fill();
+  c.restore();
+}
+function butterfly(c, x, y, s, t, hue) {
+  const flap = 0.25 + 0.75*Math.abs(Math.sin(t*9));
+  c.save(); c.translate(x, y);
+  for (const d of [-1,1]) { c.save(); c.scale(d*flap, 1); c.fillStyle = `hsl(${hue},85%,62%)`; c.beginPath(); c.ellipse(s*0.75, -s*0.35, s*0.75, s*0.55, -0.4, 0, TAU); c.fill(); c.fillStyle = `hsl(${hue},85%,74%)`; c.beginPath(); c.ellipse(s*0.55, s*0.4, s*0.5, s*0.4, 0.4, 0, TAU); c.fill(); c.restore(); }
+  c.fillStyle = '#4a3428'; c.beginPath(); c.ellipse(0, 0, s*0.14, s*0.75, 0, 0, TAU); c.fill(); c.restore();
+}
+function chick(c, x, y, k, t) {
+  c.save(); c.translate(x, y); c.scale(k, k);
+  c.fillStyle = '#ffd93b'; c.strokeStyle = '#d99a10'; c.lineWidth = 0.8;
+  c.beginPath(); c.ellipse(0, -6, 7, 6, 0, 0, TAU); c.fill(); c.stroke();
+  c.beginPath(); c.arc(2, -13, 4.8, 0, TAU); c.fill(); c.stroke();
+  c.beginPath(); c.ellipse(-2, -6, 3.6, 2.4, -0.4 + Math.sin(t*12)*0.35, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = '#222'; c.beginPath(); c.arc(3.4, -14, 1, 0, TAU); c.fill();
+  c.fillStyle = '#f5871f'; c.beginPath(); c.moveTo(6.2,-13.5); c.lineTo(10,-12); c.lineTo(6.2,-10.8); c.fill();
+  c.restore();
+}
 
-function drawEaster(ctx, w, h, t, s) {
-  for (const e of s.eggs) drawEgg(ctx, e.x, e.baseY+Math.sin(t*e.bounce+e.phase)*h*0.06, e.rx, e.ry, e.col);
-  s.bunny.x += s.bunny.dx;
-  if (s.bunny.x > w+h*0.6) s.bunny.x = -h*0.6;
-  drawBunny(ctx, s.bunny.x, h*0.72 - Math.abs(Math.sin(t*0.04))*h*0.08, h*0.3);
+// A meadow of painted eggs with a bunny hopping across it, butterflies, and
+// an egg near the right end that rocks, cracks open and lets a chick peep out.
+function easterScene(w, h) {
+  const k = h/48, tufts = grass(w, h, k, Math.round(w/3.2));
+  const hx = w*0.91;
+  const eggs = [];
+  for (let x = 30*k, i = 0; x < w - 20*k; x += rand(42,85)*k, i++) {
+    if (Math.abs(x - hx) > 30*k) eggs.push({ x, r: rand(5,7)*k, tilt: rand(-0.35,0.35), i });
+  }
+  const flowers = Array.from({ length: Math.round(w/70) }, () => ({ x: rand(0,w), y: h - rand(5,11)*k, r: rand(1.6,2.6)*k, col: ['#fff','#ffb3d1','#cdb8ff'][Math.floor(rand(0,3))] }));
+  const flies = [320, 205, 30].map((hue, i) => ({ x: rand(0,w), y: h*rand(0.25,0.55), v: rand(14,24)*k*(i % 2 ? -1 : 1), hue, p: rand(0,TAU) }));
+  const bun = { x: -30*k };
+
+  return (c, dt, t) => {
+    tufts(c, t, 0);
+    for (const e of eggs) paintedEgg(c, e.x, h - e.r*1.15 - 3*k, e.r, e.i, e.tilt);
+    for (const f of flowers) flower(c, f.x, f.y, f.r, f.col);
+
+    // the hatching egg: rocks, opens, the chick peeps out, then it closes
+    const cyc = t % 7, open = cyc < 2 ? 0 : cyc < 2.4 ? (cyc-2)/0.4 : cyc < 5.6 ? 1 : cyc < 6 ? (6-cyc)/0.4 : 0;
+    const rock = cyc > 0.8 && cyc < 2 ? Math.sin(t*24)*0.14 : 0;
+    const shell = (top) => {
+      c.save(); c.translate(hx, h - 14*k - (top ? open*15*k : 0)); c.rotate(top ? open*0.45 : rock);
+      c.beginPath(); c.moveTo(-14*k, top ? -20*k : 20*k); c.lineTo(-14*k, 0);
+      for (let j = 1; j <= 6; j++) c.lineTo((-14 + j*4.67)*k, (j % 2 ? -3 : 1)*k);
+      c.lineTo(14*k, top ? -20*k : 20*k); c.closePath(); c.clip();
+      paintedEgg(c, 0, 0, 10*k, 4, 0); c.restore();
+    };
+    if (open > 0) chick(c, hx, h - 9*k - open*5*k, k*1.05, t);
+    shell(false); shell(true);
+
+    tufts(c, t, 1);
+    const cycle = (t % 1.25)/1.25, hopping = cycle < 0.55, air = hopping ? Math.sin(cycle/0.55*Math.PI) : 0;
+    if (hopping) bun.x += 80*k*dt;
+    if (bun.x > w + 40*k) bun.x = -40*k;
+    bunny(c, bun.x, h - 2*k - air*13*k, k*0.95, 1, air, t);
+    for (const f of flies) {
+      f.x += f.v*dt; if (f.x > w+10) f.x = -10; if (f.x < -10) f.x = w+10;
+      butterfly(c, f.x, f.y + Math.sin(t*2.3 + f.p)*7*k, 6*k, t + f.p, f.hue);
+    }
+  };
 }
 
 // ─── Mother's Day ─────────────────────────────────────────────────────────────
@@ -1741,7 +1812,7 @@ const DRAW_MAP = {
   newyears:     { init: initNewYears,     draw: drawNewYears },
   valentines:   timedScene(valArrow),
   stpatricks:   timedScene(patMeadow),
-  easter:       { init: initEaster,       draw: drawEaster },
+  easter:       timedScene(easterScene),
   mothersday:   { init: initMothersDay,   draw: drawMothersDay },
   memorialday:  { init: initMemorialDay,  draw: drawMemorialDay },
   fathersday:   { init: initFathersDay,   draw: drawFathersDay },
