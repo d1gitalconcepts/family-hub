@@ -82,6 +82,27 @@ export const HOLIDAYS = [
 
 function rand(min, max) { return min + Math.random() * (max - min); }
 
+// The week bar has the ‹ button at its left end and Today / › at its right, on
+// top of the canvas. Scenes place anything that matters on the "stage" between
+// them; skies, ground and scenery still run the full width. The TV band has no
+// buttons, so there the stage is the whole canvas.
+let insets = { l: 0, r: 0 };   // set just before a scene is built
+const stageOf = (w) => ({ L: insets.l, R: w - insets.r, W: w - insets.l - insets.r });
+
+function measureInsets(canvas, w) {
+  const box = canvas.getBoundingClientRect();
+  const scale = box.width / w || 1;                // TV mode scales the page
+  let l = 0, r = 0;
+  for (const button of canvas.parentElement?.querySelectorAll('button') ?? []) {
+    const b = button.getBoundingClientRect();
+    const from = (b.left - box.left) / scale, to = (b.right - box.left) / scale;
+    if ((from + to) / 2 < w / 2) l = Math.max(l, to + 4);
+    else r = Math.max(r, w - from + 4);
+  }
+  // on a phone there isn't room to give up both ends
+  return w - l - r < 420 ? { l: 0, r: 0 } : { l, r };
+}
+
 // ─── Halloween ────────────────────────────────────────────────────────────────
 
 // Halloween night: flickering jack-o-lanterns, a witch crossing the moon, bats,
@@ -120,7 +141,7 @@ function nightBat(c, x, y, s, flap) {
   c.restore();
 }
 function witch(c, x, y, k, t) {
-  c.save(); c.translate(x, y); c.scale(k, k); c.rotate(Math.sin(t*2.2)*0.05 - 0.05);
+  c.save(); c.translate(x, y); c.scale(-k, k); c.rotate(Math.sin(t*2.2)*0.05 - 0.05);   // drawn facing right, flies left
   c.shadowColor = 'rgba(185,150,255,0.95)'; c.shadowBlur = 7;
   const ink = '#1d1230'; c.fillStyle = ink; c.strokeStyle = ink; c.lineCap = 'round';
   c.lineWidth = 1.6; c.beginPath(); c.moveTo(-22, 5); c.lineTo(18, 1); c.stroke();               // broom
@@ -147,15 +168,18 @@ function peekGhost(c, x, y, k, t) {
 }
 function spookyScene(w, h) {
   const k = h/48;
-  const patch = [];
+  const patch = [], { L, R, W } = stageOf(w);
+  // smaller pumpkins carry on behind the buttons
+  for (let x = 12*k; x < L - 6*k; x += 19*k) patch.push({ x, r: rand(6.5,8.5)*k, face: Math.floor(rand(0,3)), p: rand(0,TAU) });
+  for (let x = w - 12*k; x > R + 6*k; x -= 19*k) patch.push({ x, r: rand(6.5,8.5)*k, face: Math.floor(rand(0,3)), p: rand(0,TAU) });
   for (const [side, list] of [[0, [[16,12,0],[37,8,2],[55,9.5,1]]], [1, [[18,11,1],[40,9,0],[58,7,2]]]])
-    for (const [off, r, face] of list) patch.push({ x: side ? w - off*k : off*k, r: r*k, face, p: rand(0,TAU) });
+    for (const [off, r, face] of list) patch.push({ x: side ? R - off*k : L + off*k, r: r*k, face, p: rand(0,TAU) });
   const bats = Array.from({ length: Math.max(4, Math.round(w/190)) }, () => ({ x: rand(0,w), y: h*rand(0.12,0.5), v: rand(16,34)*k*(Math.random() < 0.5 ? -1 : 1), s: rand(0.55,0.95)*k, p: rand(0,TAU) }));
   const fog = Array.from({ length: Math.round(w/55) }, () => ({ x: rand(0,w), y: h - rand(0,4)*k, r: rand(22,40)*k, v: rand(3,8)*k }));
   const spots = [0.27, 0.55, 0.74];
   return (c, dt, t) => {
     // moon
-    const mx = w*0.82, my = 16*k, mr = 12*k;
+    const mx = L + W*0.82, my = 16*k, mr = 12*k;
     const glow = c.createRadialGradient(mx, my, mr, mx, my, mr*2.4); glow.addColorStop(0, 'rgba(255,205,90,0.45)'); glow.addColorStop(1, 'rgba(255,205,90,0)');
     c.fillStyle = glow; c.beginPath(); c.arc(mx, my, mr*2.4, 0, TAU); c.fill();
     c.fillStyle = '#ffd869'; c.beginPath(); c.arc(mx, my, mr, 0, TAU); c.fill();
@@ -168,7 +192,7 @@ function spookyScene(w, h) {
       nightBat(c, b.x, b.y + Math.sin(t*2.6 + b.p)*5*k, b.s, Math.sin(t*13 + b.p));
     }
     // spider drops on its thread and climbs back
-    const sx = w*0.14, drop = (10 + 17*(0.5 - 0.5*Math.cos(t*0.8)))*k;
+    const sx = L + W*0.14, drop = (10 + 17*(0.5 - 0.5*Math.cos(t*0.8)))*k;
     c.strokeStyle = 'rgba(140,140,160,0.8)'; c.lineWidth = 0.8*k; c.beginPath(); c.moveTo(sx, 0); c.lineTo(sx, drop); c.stroke();
     c.save(); c.shadowColor = 'rgba(185,150,255,0.95)'; c.shadowBlur = 6;
     c.strokeStyle = '#1d1230'; c.lineWidth = 0.9*k;
@@ -176,7 +200,7 @@ function spookyScene(w, h) {
     c.fillStyle = '#1d1230'; c.beginPath(); c.arc(sx, drop + 4*k, 3.4*k, 0, TAU); c.arc(sx, drop + 1*k, 2*k, 0, TAU); c.fill(); c.restore();
     // a ghost rises somewhere, looks about, and sinks again
     const cycle = t % 8, up = cycle < 4.5 ? Math.sin(Math.min(1, cycle/4.5)*Math.PI) : 0;
-    if (up > 0.02) peekGhost(c, w*spots[Math.floor(t/8) % spots.length] + Math.sin(t*2)*4*k, h + 14*k - Math.min(1, up*1.5)*28*k, k, t);
+    if (up > 0.02) peekGhost(c, L + W*spots[Math.floor(t/8) % spots.length] + Math.sin(t*2)*4*k, h + 14*k - Math.min(1, up*1.5)*28*k, k, t);
     for (const f of fog) {
       f.x += f.v*dt; if (f.x - f.r > w) f.x = -f.r;
       const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); g.addColorStop(0, 'rgba(150,125,190,0.22)'); g.addColorStop(1, 'rgba(150,125,190,0)');
@@ -446,7 +470,8 @@ function initChristmas(w, h) {
 
   const groundY = h * 0.94;
   const th = h * 0.80;
-  const trees = [w * 0.07, w * 0.93].map((x) => {
+  const { L, W } = stageOf(w);
+  const trees = [L + W * 0.07, L + W * 0.93].map((x) => {
     const tree = buildTree(x, groundY, th);
     const lights = tree.tips.map((tip, i) => ({
       x: tip.x, y: tip.y, col: (i * 7 + Math.round(x)) % XMAS_LIGHT_COLS.length,
@@ -474,8 +499,8 @@ function initChristmas(w, h) {
   const left  = [P(-0.62, 0.13, 0.11, '#d42a2a', '#ffd43a'), P(0.03, 0.10, 0.09, '#2a62c9', '#e8e8f0'), P(0.60, 0.12, 0.13, '#22a352', '#ff4a6a')];
   const right = [P(-0.62, 0.12, 0.13, '#9b2fc0', '#ffffff'), P(0.03, 0.10, 0.09, '#e08a1e', '#2a4ad0'), P(0.60, 0.13, 0.11, '#c42a78', '#36d27a')];
   const presents = [
-    ...left.map((p) => ({ ...p, x: w * 0.07 + p.dx * h })),
-    ...right.map((p) => ({ ...p, x: w * 0.93 + p.dx * h })),
+    ...left.map((p) => ({ ...p, x: L + W * 0.07 + p.dx * h })),
+    ...right.map((p) => ({ ...p, x: L + W * 0.93 + p.dx * h })),
   ];
   // Unwrap order alternates sides so both trees fill up together
   const order = [0, 3, 1, 4, 2, 5];
@@ -693,8 +718,8 @@ function stepPaper(ctx, bits, w, h, dt, time) {
   }
 }
 
-function initNewYears() {
-  return { show: makeShow(), paper: null, last: null, time: 0 };
+function initNewYears(w) {
+  return { show: makeShow(), paper: null, last: null, time: 0, stage: stageOf(w) };
 }
 
 // The ball is a geodesic sphere of triangular crystals that turns slowly,
@@ -762,17 +787,18 @@ function drawTimesSquareBall(ctx, cx, cy, r, time) {
 
 function drawNewYears(ctx, w, h, t, s, isTest) {
   const prog = isTest ? (t % 1200) / 1200 : getBallProgress();
-  const bx = w*(0.05 + prog*0.90), by = h*0.5;
+  const { L, W } = s.stage;
+  const bx = L + W*(0.05 + prog*0.90), by = h*0.5;
   const now = new Date();
   const isMidnight = !isTest && now.getMonth()===0 && now.getDate()===1 && now.getHours()===0 && now.getMinutes()<10;
 
   // Cable from start to ball
   ctx.strokeStyle='rgba(140,130,110,0.50)'; ctx.lineWidth=1.5;
-  ctx.beginPath(); ctx.moveTo(w*0.05,h*0.5); ctx.lineTo(bx,by); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(L + W*0.05,h*0.5); ctx.lineTo(bx,by); ctx.stroke();
 
   // Starting pole
   ctx.strokeStyle='rgba(130,120,100,0.65)'; ctx.lineWidth=3;
-  ctx.beginPath(); ctx.moveTo(w*0.05,h*0.15); ctx.lineTo(w*0.05,h*0.85); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(L + W*0.05,h*0.15); ctx.lineTo(L + W*0.05,h*0.85); ctx.stroke();
 
   const r = Math.min(h*0.32, 20);
   drawTimesSquareBall(ctx, bx, by, r, performance.now() / 1000);
@@ -813,6 +839,7 @@ function twinkle(c, x, y, r, a) {
 
 // Cupid's arrow, linked hearts that beat, and falling rose petals.
 function valArrow(w, h) {
+  const { L, W } = stageOf(w);
   const k = h/48;
   const petals = Array.from({ length: Math.round(w/26) }, () => ({ x: rand(0,w), y: rand(-h,h), v: rand(5,12)*k, s: rand(2.5,4.8)*k, rot: rand(0,TAU), spin: rand(-1.5,1.5), flip: rand(0,TAU), hue: rand(342,358) }));
   let arrow = null, next = 1.5; const trail = [];
@@ -824,7 +851,7 @@ function valArrow(w, h) {
       c.beginPath(); c.moveTo(0,-p.s); c.bezierCurveTo(p.s*1.2,-p.s, p.s*0.9,p.s*0.8, 0,p.s); c.bezierCurveTo(-p.s*0.9,p.s*0.8, -p.s*1.2,-p.s, 0,-p.s); c.fill(); c.restore();
     }
     const beat = 1 + 0.07*Math.pow(Math.max(0, Math.sin(t*4.2)), 6) + 0.05*Math.pow(Math.max(0, Math.sin(t*4.2 - 0.9)), 6);
-    for (const x of [w*0.08, w*0.92]) { glossHeart(c, x - 8*k, h*0.48, 13*k*beat, 350); glossHeart(c, x + 9*k, h*0.56, 11*k*beat, 335); }
+    for (const x of [L + W*0.08, L + W*0.92]) { glossHeart(c, x - 8*k, h*0.48, 13*k*beat, 350); glossHeart(c, x + 9*k, h*0.56, 11*k*beat, 335); }
     if (!arrow && t > next) arrow = { x: -40*k, y: h*rand(0.3,0.7) };
     if (arrow) {
       arrow.x += w/4.5*dt;
@@ -861,7 +888,8 @@ function patMeadow(w, h) {
   const k = h/48;
   const meadow = Array.from({ length: Math.round(w/11) }, () => ({ x: rand(0,w), r: rand(4,7.5)*k, lift: rand(0,7)*k, p: rand(0,TAU), hue: rand(112,142) })).sort((a,b) => b.lift - a.lift);
   const drift = Array.from({ length: Math.round(w/75) }, () => ({ x: rand(0,w), y: rand(-h,h), v: rand(5,11)*k, r: rand(3.5,6.5)*k, rot: rand(0,TAU), spin: rand(-0.8,0.8) }));
-  const lucky = [w*0.07, w*0.93];
+  const { L, W } = stageOf(w);
+  const lucky = [L + W*0.07, L + W*0.93];
   return (c, dt, t) => {
     for (const d of drift) { d.y += d.v*dt; d.rot += d.spin*dt; if (d.y > h+9) { d.y = -9; d.x = rand(0,w); } shamrock(c, d.x + Math.sin(t + d.rot)*7*k, d.y, d.r, d.rot); }
     for (const m of meadow) {
@@ -974,9 +1002,10 @@ function chick(c, x, y, k, t) {
 // an egg near the right end that rocks, cracks open and lets a chick peep out.
 function easterScene(w, h) {
   const k = h/48, tufts = grass(w, h, k, Math.round(w/3.2));
-  const hx = w*0.91;
+  const { L, R, W } = stageOf(w);
+  const hx = L + W*0.91;
   const eggs = [];
-  for (let x = 30*k, i = 0; x < w - 20*k; x += rand(42,85)*k, i++) {
+  for (let x = L + 30*k, i = 0; x < R - 20*k; x += rand(42,85)*k, i++) {
     if (Math.abs(x - hx) > 30*k) eggs.push({ x, r: rand(5,7)*k, tilt: rand(-0.35,0.35), i });
   }
   const flowers = Array.from({ length: Math.round(w/70) }, () => ({ x: rand(0,w), y: h - rand(5,11)*k, r: rand(1.6,2.6)*k, col: ['#fff','#ffb3d1','#cdb8ff'][Math.floor(rand(0,3))] }));
@@ -1053,6 +1082,7 @@ function hummer(c, x, y, k, dir, t) {
   c.restore();
 }
 function gardenScene(w, h) {
+  const { L, R, W } = stageOf(w);
   const k = h/48;
   const tufts = grass(w, h, k, Math.round(w/4.5));
   const COLS = { tulip: [['#ff5c93','#e0316d'], ['#ffb02e','#ef8a00'], ['#c58bff','#9d5be8'], ['#ff6b5e','#e0372b']],
@@ -1061,7 +1091,7 @@ function gardenScene(w, h) {
   // beds: dense at the ends, a few low blooms through the middle so text stays clear
   const spots = [];
   for (let x = 8*k; x < w - 6*k; ) {
-    const edge = Math.min(x, w - x) < w*0.17;
+    const edge = Math.min(x - L, R - x) < W*0.17;
     spots.push({ x: x + rand(-3,3)*k, edge });
     x += (edge ? rand(24,32) : rand(42,75))*k;
   }
@@ -1073,7 +1103,7 @@ function gardenScene(w, h) {
   const birds = [[0, 1], [1, -1]].map(([i, dir]) => ({ x: i ? w + 30*k : -30*k, y: h*0.3, dir, target: null, wait: 0, side: i }));
   const flies = [28, 275, 205].map((hue) => ({ x: rand(0,w), y: h*rand(0.2,0.5), v: rand(12,22)*k*(Math.random() < 0.5 ? -1 : 1), hue, p: rand(0,TAU) }));
   const petals = [];
-  const pick = (side) => { const list = plants.filter((q) => q.edge && (side ? q.x > w/2 : q.x < w/2)); return list[Math.floor(rand(0,list.length))]; };
+  const pick = (side) => { const list = plants.filter((q) => q.edge && q.x > L + 12*k && q.x < R - 12*k && (side ? q.x > w/2 : q.x < w/2)); return list[Math.floor(rand(0,list.length))]; };
 
   return (c, dt, t) => {
     tufts(c, t, 0);
@@ -1147,12 +1177,13 @@ function poppy(c, x, y, r, lean, face) {
 function poppyScene(w, h) {
   const k = h/48, fw = 46*k, fh = 25*k;
   const flag = makeUSFlag(46, 25);
-  const poles = [w*0.035, w*0.935 - 8*k];
+  const { L, R, W } = stageOf(w);
+  const poles = [L + W*0.035, L + W*0.935 - 8*k];
   const tufts = grass(w, h, k, Math.round(w/4));
   const flowers = [];
   for (let x = 12*k; x < w - 8*k; x += rand(20,36)*k) {
     const nearFlag = poles.some((p) => x > p - 4*k && x < p + fw + 6*k);
-    const edge = Math.min(x, w - x) < w*0.2;
+    const edge = Math.min(x - L, R - x) < W*0.2;
     flowers.push({ x, tall: (nearFlag ? rand(7,11) : edge ? rand(13,24) : rand(8,15))*k, r: (edge ? rand(4.6,6.4) : rand(3.4,4.8))*k, p: rand(0,TAU), face: rand(0.62,0.95), bud: Math.random() < 0.12 });
   }
   const petals = [];
@@ -1183,7 +1214,8 @@ function poppyScene(w, h) {
 // golf putt that finds the cup.
 function yardScene(w, h) {
   const k = h/48, ground = h - 9*k;
-  const from = w*0.03, to = w*0.62;
+  const { L, W } = stageOf(w);
+  const from = L + W*0.03, to = L + W*0.62;
   const blades = Array.from({ length: Math.round((to - from)/(2.2*k)) }, (_, i) => ({ x: from + i*2.2*k + rand(-1,1)*k, len: rand(4,9)*k, lean: rand(-2,2)*k, cut: false }));
   const clippings = [], smoke = [];
   let x = from, dir = 1, pass = 0;
@@ -1227,7 +1259,7 @@ function yardScene(w, h) {
     dad(c, x, t);
 
     // grill
-    const gx = w*0.73, gy = ground - 12*k;
+    const gx = L + W*0.73, gy = ground - 12*k;
     line(c, gx - 7*k, gy + 6*k, gx - 11*k, h - 2*k, 1.8, '#444'); line(c, gx + 7*k, gy + 6*k, gx + 11*k, h - 2*k, 1.8, '#444');
     for (let i = 0; i < 6; i++) { const fx = gx - 10*k + i*4*k, tall = (4 + 3*Math.abs(Math.sin(t*9 + i*2.1)))*k; c.fillStyle = i % 2 ? '#ffb020' : '#ff6a1a'; c.beginPath(); c.moveTo(fx - 2.4*k, gy); c.quadraticCurveTo(fx, gy - tall*1.6, fx + 2.4*k, gy); c.fill(); }
     for (const dx of [-8, 0, 8]) { c.fillStyle = '#7a3f1f'; c.beginPath(); c.roundRect(gx + (dx - 3.2)*k, gy - 4*k, 6.4*k, 3*k, 1.4*k); c.fill(); }
@@ -1238,7 +1270,7 @@ function yardScene(w, h) {
     for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.age += dt; s.y -= 11*k*dt; s.x += (5 + Math.sin(s.age*2 + s.p)*5)*k*dt; if (s.age > 2.6) { smoke.splice(i,1); continue; } disc(c, s.x, s.y, (2 + s.age*2.4)*k, `rgba(150,155,165,${0.38*(1 - s.age/2.6)})`); }
 
     // putting green
-    const hx = w*0.955, bx = w*0.85;
+    const hx = L + W*0.955, bx = L + W*0.85;
     c.fillStyle = '#7fd05c'; c.beginPath(); c.ellipse((hx + bx)/2, ground + 2.5*k, (hx - bx)/2 + 16*k, 4*k, 0, 0, TAU); c.fill();
     c.fillStyle = '#14300f'; c.beginPath(); c.ellipse(hx, ground + 2*k, 3.4*k, 1.3*k, 0, 0, TAU); c.fill();
     line(c, hx, ground + 2*k, hx, ground - 26*k, 1.3, '#8a8f98');
@@ -1290,11 +1322,12 @@ function sparkler(c, x, base, k, lean) {
   c.fillStyle = '#fff6c8'; c.beginPath(); c.arc(tx, ty, 2*k, 0, TAU); c.fill();
 }
 function julyBunting(w, h) {
+  const { L, W } = stageOf(w);
   const k = h/48, show = makeShow(JULY_COLORS);
   return (c, dt, t) => {
     stepShow(c, show, w, h, dt, t, true);
     bunting(c, w, k, t);
-    for (const [fx, lean] of [[0.035, -7], [0.065, 8], [0.935, -8], [0.965, 7]]) sparkler(c, w*fx, h, k, lean);
+    for (const [fx, lean] of [[0.035, -7], [0.065, 8], [0.935, -8], [0.965, 7]]) sparkler(c, L + W*fx, h, k, lean);
   };
 }
 
@@ -1364,14 +1397,19 @@ function harvestScene(w, h) {
   const leaf = (y) => ({ x: rand(0,w), y, v: rand(9,18)*k, s: rand(4.4,7)*k, p: rand(0,TAU), spin: rand(-1.4,1.4), rot: rand(0,TAU), col: LEAF_COLS[Math.floor(rand(0, LEAF_COLS.length))] });
   const leaves = Array.from({ length: Math.round(w/55) }, () => leaf(rand(-h, h)));
   const ground = Array.from({ length: Math.round(w/22) }, () => ({ x: rand(0,w), y: h - rand(0.5,2.6)*k, s: rand(2.4,4)*k, rot: rand(1.1,2.1), col: LEAF_COLS[Math.floor(rand(0, LEAF_COLS.length))] }));
-  let x = w*0.2, dir = 1, fan = 0, walking = true, clock = 0;
+  const { L, R, W } = stageOf(w);
+  const spill = [];
+  for (let x = 12*k; x < L - 4*k; x += 18*k) spill.push(x);
+  for (let x = w - 12*k; x > R + 4*k; x -= 18*k) spill.push(x);
+  let x = L + W*0.2, dir = 1, fan = 0, walking = true, clock = 0;
   return (c, dt, t) => {
     for (const l of ground) fallLeaf(c, l.x, l.y, l.s, l.rot, 0.45, l.col);
-    harvestPile(c, 0, h, k, 1); harvestPile(c, w, h, k, -1);
+    spill.forEach((sx, i) => gourd(c, sx, h, (i % 2 ? 7 : 9)*k, ...(i % 3 === 2 ? ['#f29d18', '#b86c05'] : ['#e8710f', '#a94a06'])));
+    harvestPile(c, L, h, k, 1); harvestPile(c, R, h, k, -1);
     // walk for 6s, stop and fan for 3.5s
     clock += dt; walking = clock % 9.5 < 6;
     fan += ((walking ? 0 : 1) - fan)*Math.min(1, dt*5);
-    if (walking) { x += dir*26*k*dt; if (x > w*0.86) dir = -1; if (x < w*0.14) dir = 1; }
+    if (walking) { x += dir*26*k*dt; if (x > L + W*0.86) dir = -1; if (x < L + W*0.14) dir = 1; }
     strutTurkey(c, x, h - 2*k, k*1.05, dir, t, fan, walking);
     for (const l of leaves) {
       l.y += l.v*dt; l.rot += l.spin*dt;
@@ -1387,7 +1425,9 @@ function harvestScene(w, h) {
 // bridge over a creek, a green with a yellow flag, and a shot that finds the cup now and then.
 function golfScene(w, h) {
   const T = Math.PI * 2, k = h/48, S = 3;
-  const BRIDGE = 0.64, HOLE = 0.83;
+  const { L, W } = stageOf(w);
+  const at = (f) => L + W*f;   // across the stage
+  const BRIDGE = at(0.64), HOLE = at(0.83);
   const ground = (x) => h*0.76 + Math.sin(x/w*T*1.7 + 0.6)*h*0.045 + Math.sin(x/w*T*4.1)*h*0.015;
   const bg = document.createElement('canvas'); bg.width = w*S; bg.height = h*S;
   const b = bg.getContext('2d'); b.scale(S, S);
@@ -1432,16 +1472,16 @@ function golfScene(w, h) {
       dot(x + u*wide*k, y, rand(0.8,1.6)*k, cols[Math.floor(rand(0,cols.length))]);
     }
   };
-  bank(w*0.10, 34, 14, ['#ec2f7b','#ff67a6','#ff9cc4']);
-  bank(w*0.135, 20, 9, ['#ffffff','#ffe3ee']);
-  bank(w*0.50, 26, 11, ['#d61f5f','#f5427f','#ff8fb5']);
-  bank(w*0.945, 36, 15, ['#ec2f7b','#ff67a6','#ffffff']);
+  bank(at(0.10), 34, 14, ['#ec2f7b','#ff67a6','#ff9cc4']);
+  bank(at(0.135), 20, 9, ['#ffffff','#ffe3ee']);
+  bank(at(0.50), 26, 11, ['#d61f5f','#f5427f','#ff8fb5']);
+  bank(at(0.945), 36, 15, ['#ec2f7b','#ff67a6','#ffffff']);
 
   // creek with a stone arch bridge
   const cy = h*0.92;
   const water = b.createLinearGradient(0, cy - 4*k, 0, h); water.addColorStop(0, '#8ec9ea'); water.addColorStop(1, '#3d7fb4');
-  b.fillStyle = water; b.beginPath(); b.moveTo(w*0.53, h); b.bezierCurveTo(w*0.56, cy - 6*k, w*0.60, cy - 3*k, w*BRIDGE, cy - 4*k); b.bezierCurveTo(w*0.69, cy - 5*k, w*0.71, cy - 2*k, w*0.75, h); b.fill();
-  const bx = w*BRIDGE, half = 46*k, deck = (u) => h - 9*k - Math.cos(u*Math.PI/2)*11*k;
+  b.fillStyle = water; b.beginPath(); b.moveTo(at(0.53), h); b.bezierCurveTo(at(0.56), cy - 6*k, at(0.60), cy - 3*k, BRIDGE, cy - 4*k); b.bezierCurveTo(at(0.69), cy - 5*k, at(0.71), cy - 2*k, at(0.75), h); b.fill();
+  const bx = BRIDGE, half = 46*k, deck = (u) => h - 9*k - Math.cos(u*Math.PI/2)*11*k;
   b.fillStyle = '#a99c8b'; b.beginPath(); b.moveTo(bx - half, h);
   for (let i = -20; i <= 20; i++) b.lineTo(bx + i/20*half, deck(i/20));
   b.lineTo(bx + half, h); b.lineTo(bx + 25*k, h); b.ellipse(bx, h, 25*k, 13*k, 0, 0, Math.PI, true); b.closePath(); b.fill();
@@ -1450,20 +1490,20 @@ function golfScene(w, h) {
   b.strokeStyle = '#e6dccb'; b.lineWidth = 2.6*k; b.beginPath(); for (let i = -20; i <= 20; i++) { const x = bx + i/20*half, y = deck(i/20); i === -20 ? b.moveTo(x,y) : b.lineTo(x,y); } b.stroke();
 
   // green, bunkers, cup
-  const hx = w*HOLE, gy = ground(hx) + 2*k;
+  const hx = HOLE, gy = ground(hx) + 2*k;
   b.fillStyle = '#4ea23c'; b.beginPath(); b.ellipse(hx, gy + k, 52*k, 7*k, 0, 0, T); b.fill();
   b.fillStyle = '#86d466'; b.beginPath(); b.ellipse(hx, gy + k, 44*k, 5.2*k, 0, 0, T); b.fill();
   for (const [dx, rw] of [[-55, 14], [50, 11]]) { b.fillStyle = '#efe0ae'; b.beginPath(); b.ellipse(hx + dx*k, gy + 5*k, rw*k, 3.6*k, -0.1, 0, T); b.fill(); b.strokeStyle = '#c4ae74'; b.lineWidth = 0.8*k; b.stroke(); }
   b.fillStyle = '#10300f'; b.beginPath(); b.ellipse(hx, gy, 3.4*k, 1.3*k, 0, 0, T); b.fill();
 
   const petals = Array.from({ length: Math.round(w/60) }, () => ({ x: rand(0,w), y: rand(-h,h), v: rand(6,12)*k, drift: rand(-6,3)*k, s: rand(1.6,2.8)*k, rot: rand(0,T), spin: rand(-2,2), col: ['#ff6fa8','#ffb1cd','#ffffff'][Math.floor(rand(0,3))] }));
-  const glints = Array.from({ length: 7 }, () => ({ x: w*rand(0.565,0.715), p: rand(0,T) }));
+  const glints = Array.from({ length: 7 }, () => ({ x: at(rand(0.565,0.715)), p: rand(0,T) }));
   let shot = null, next = 1.2;
 
   return (c, dt, t) => {
     c.drawImage(bg, 0, 0, w, h);
     c.lineWidth = 0.8*k; c.lineCap = 'round';
-    for (const g of glints) { const a = Math.max(0, Math.sin(t*2 + g.p)); if (Math.abs(g.x - w*BRIDGE) < 26*k || a < 0.2) continue; c.strokeStyle = `rgba(255,255,255,${a*0.8})`; c.beginPath(); c.moveTo(g.x, h - 2.5*k); c.lineTo(g.x + 5*k, h - 2.5*k); c.stroke(); }
+    for (const g of glints) { const a = Math.max(0, Math.sin(t*2 + g.p)); if (Math.abs(g.x - BRIDGE) < 26*k || a < 0.2) continue; c.strokeStyle = `rgba(255,255,255,${a*0.8})`; c.beginPath(); c.moveTo(g.x, h - 2.5*k); c.lineTo(g.x + 5*k, h - 2.5*k); c.stroke(); }
     // flag
     const top = gy - 27*k;
     c.strokeStyle = '#f4f4f0'; c.lineWidth = 1.3*k; c.beginPath(); c.moveTo(hx, gy); c.lineTo(hx, top); c.stroke();
@@ -1472,7 +1512,7 @@ function golfScene(w, h) {
     for (let i = 8; i >= 1; i--) c.lineTo(hx + i*1.7*k, top + (9 - i*0.55)*k + Math.sin(t*6 - i*0.8)*i*0.18*k);
     c.lineTo(hx, top + 9*k); c.closePath(); c.fill(); c.stroke();
     // the shot: high arc, two bounces, roll, drop
-    if (!shot && t > next) shot = { t: 0, from: w*0.30 };
+    if (!shot && t > next) shot = { t: 0, from: at(0.30) };
     if (shot) {
       shot.t += dt;
       const p = shot.t, land = hx - 70*k;
@@ -1525,6 +1565,7 @@ export default function HolidayNavCanvas({ holiday, isTest }) {
 
     function resize() {
       ({ w, h, k } = fitCanvas(canvas));
+      insets = measureInsets(canvas, w);
       state = init(w, h);
     }
 

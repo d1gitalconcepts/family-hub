@@ -1,6 +1,14 @@
-export const APP_VERSION = '1.24.12';
+export const APP_VERSION = '1.24.13';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.13',
+    date: 'December 2026',
+    notes: [
+      'Holiday decorations now stay clear of the arrows and Today button',
+      'The Halloween witch flies broom-first the right way round',
+    ],
+  },
   {
     version: '1.24.12',
     date: 'December 2026',
