@@ -5,6 +5,7 @@ export const CHANGELOG = [
     version: '1.24.4',
     date: 'December 2026',
     notes: [
+      'The Masters decoration now shows during tournament week (the first full week of April), not a week early',
       'New Valentine\'s scene (Cupid\'s arrow, beating hearts, rose petals) and St. Patrick\'s scene (clover meadow with four-leaf clovers)',
     ],
   },

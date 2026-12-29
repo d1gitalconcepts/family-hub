@@ -44,9 +44,9 @@ export function getActiveHoliday(testHoliday) {
   const easter = easterDate(y);
   if (inRange(offset(easter, -3), easter))            return 'easter';
 
-  // Masters: first Thursday of April (Mon–Sun of tournament week)
-  const mastersThur = nthWeekday(y, 3, 4, 1);
-  if (m === 4 && inRange(offset(mastersThur, -3), offset(mastersThur, 3))) return 'masters';
+  // Masters: the first full week of April (Mon–Sun of tournament week)
+  const mastersMon = nthWeekday(y, 3, 1, 1);
+  if (inRange(mastersMon, offset(mastersMon, 6))) return 'masters';
 
   const motherDay    = nthWeekday(y, 4, 0, 2);
   const memorialDay  = lastWeekday(y, 4, 1);
