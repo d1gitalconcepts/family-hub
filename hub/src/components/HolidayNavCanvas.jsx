@@ -1331,482 +1331,121 @@ function drawThanksgiving(ctx, w, h, t, s) {
 
 // ─── Masters ──────────────────────────────────────────────────────────────────
 
-// Y-coordinate of the rolling fairway at a given x fraction
-function mastersGroundY(xFrac, h) {
-  return h * 0.62 + Math.sin(xFrac * Math.PI * 3 + 1.8) * h * 0.065
-               + Math.sin(xFrac * Math.PI * 6 + 2.1) * h * 0.028;
-}
+// A spring course: far tree line, striped fairway, tall pines, azalea banks, a stone arch
+// bridge over a creek, a green with a yellow flag, and a shot that finds the cup now and then.
+function golfScene(w, h) {
+  const T = Math.PI * 2, k = h/48, S = 3;
+  const BRIDGE = 0.64, HOLE = 0.83;
+  const ground = (x) => h*0.76 + Math.sin(x/w*T*1.7 + 0.6)*h*0.045 + Math.sin(x/w*T*4.1)*h*0.015;
+  const bg = document.createElement('canvas'); bg.width = w*S; bg.height = h*S;
+  const b = bg.getContext('2d'); b.scale(S, S);
+  const dot = (x, y, r, col) => { b.fillStyle = col; b.beginPath(); b.arc(x, y, r, 0, T); b.fill(); };
+  const hill = (fn) => { b.beginPath(); b.moveTo(0, h); for (let x = 0; x <= w+4; x += 4) b.lineTo(x, fn(x)); b.lineTo(w, h); b.closePath(); };
 
-function drawAzaleaBloom(ctx, cx, cy, r) {
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(218,25,110,0.84)' : 'rgba(235,52,128,0.80)';
-    ctx.beginPath();
-    ctx.ellipse(cx + Math.cos(a)*r*0.44, cy + Math.sin(a)*r*0.44, r*0.54, r*0.34, a, 0, Math.PI*2);
-    ctx.fill();
+  // distant woods, soft and pale
+  for (const [col, base, amp] of [['rgba(92,132,108,0.38)', 0.60, 4.5], ['rgba(62,112,78,0.55)', 0.67, 3.5]]) {
+    b.fillStyle = col;
+    for (let x = -5; x < w+8; x += rand(4,8)*k) { b.beginPath(); b.ellipse(x, h*base + rand(-2,2)*k, rand(4,7)*k, rand(amp, amp*2)*k, 0, 0, T); b.fill(); }
+    b.fillRect(0, h*base, w, h);
   }
-  ctx.fillStyle = 'rgba(255,218,42,0.95)';
-  ctx.beginPath(); ctx.arc(cx, cy, r*0.28, 0, Math.PI*2); ctx.fill();
-}
+  // fairway with mowing stripes
+  const turf = b.createLinearGradient(0, h*0.70, 0, h); turf.addColorStop(0, '#62b447'); turf.addColorStop(1, '#2f7d2c');
+  b.fillStyle = turf; hill(ground); b.fill();
+  b.save(); hill(ground); b.clip(); b.fillStyle = 'rgba(255,255,255,0.09)';
+  for (let x = -h; x < w; x += 22*k) { b.beginPath(); b.moveTo(x, h); b.lineTo(x + 20*k, h*0.6); b.lineTo(x + 31*k, h*0.6); b.lineTo(x + 11*k, h); b.fill(); }
+  b.restore();
 
-function drawAugustaPine(ctx, cx, groundY, treeH) {
-  const trunkH = treeH * 0.62;
-  const trunkW = Math.max(treeH * 0.026, 1.5);
-  const crownW = treeH * 0.27;
-  const crownH = treeH * 0.44;
-  const crownTop = groundY - treeH;
-  const crownBot = groundY - trunkH + crownH * 0.12;
-  const crownCy  = (crownTop + crownBot) / 2;
-
-  // Tapered trunk with gradient
-  const tg = ctx.createLinearGradient(cx - trunkW, 0, cx + trunkW, 0);
-  tg.addColorStop(0, 'rgba(48,28,10,0.88)');
-  tg.addColorStop(0.45, 'rgba(70,46,20,0.82)');
-  tg.addColorStop(1, 'rgba(48,28,10,0.88)');
-  ctx.fillStyle = tg;
-  ctx.beginPath();
-  ctx.moveTo(cx - trunkW * 1.15, groundY);
-  ctx.lineTo(cx - trunkW * 0.80, groundY - trunkH);
-  ctx.lineTo(cx + trunkW * 0.80, groundY - trunkH);
-  ctx.lineTo(cx + trunkW * 1.15, groundY);
-  ctx.fill();
-
-  // Short branch stubs along trunk (longleaf pine style — bare trunk, sparse branches)
-  ctx.strokeStyle = 'rgba(42,24,8,0.55)';
-  ctx.lineWidth = Math.max(trunkW * 0.45, 0.8); ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) {
-    const by = groundY - trunkH * (0.38 + i * 0.17);
-    const bl = crownW * (0.16 - i * 0.02);
-    const side = i % 2 === 0 ? 1 : -1;
-    ctx.beginPath(); ctx.moveTo(cx, by); ctx.lineTo(cx + side * bl, by + bl * 0.35); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cx, by); ctx.lineTo(cx - side * bl * 0.60, by + bl * 0.28); ctx.stroke();
-  }
-
-  // Crown — 3 layers for depth
-  // Back/shadow layer (widest, darkest)
-  ctx.fillStyle = 'rgba(8,40,8,0.90)';
-  ctx.beginPath();
-  ctx.moveTo(cx, crownTop - crownH * 0.04);
-  ctx.bezierCurveTo(cx+crownW*1.12, crownTop+crownH*0.22, cx+crownW*0.94, crownBot+crownH*0.08, cx, crownBot+crownH*0.12);
-  ctx.bezierCurveTo(cx-crownW*0.94, crownBot+crownH*0.08, cx-crownW*1.12, crownTop+crownH*0.22, cx, crownTop-crownH*0.04);
-  ctx.fill();
-
-  // Main crown (mid-green)
-  ctx.fillStyle = 'rgba(16,58,14,0.86)';
-  ctx.beginPath();
-  ctx.moveTo(cx, crownTop);
-  ctx.bezierCurveTo(cx+crownW*0.90, crownTop+crownH*0.25, cx+crownW*0.76, crownBot, cx, crownBot+crownH*0.08);
-  ctx.bezierCurveTo(cx-crownW*0.76, crownBot, cx-crownW*0.90, crownTop+crownH*0.25, cx, crownTop);
-  ctx.fill();
-
-  // Highlight layer (lightest, upper-center)
-  ctx.fillStyle = 'rgba(26,74,20,0.60)';
-  ctx.beginPath();
-  ctx.moveTo(cx, crownTop + crownH * 0.09);
-  ctx.bezierCurveTo(cx+crownW*0.50, crownTop+crownH*0.34, cx+crownW*0.40, crownBot-crownH*0.06, cx, crownBot-crownH*0.02);
-  ctx.bezierCurveTo(cx-crownW*0.40, crownBot-crownH*0.06, cx-crownW*0.50, crownTop+crownH*0.34, cx, crownTop+crownH*0.09);
-  ctx.fill();
-
-  // Wispy needle clumps extending past crown edge
-  ctx.strokeStyle = 'rgba(12,50,12,0.52)';
-  ctx.lineWidth = Math.max(crownW * 0.040, 0.8); ctx.lineCap = 'round';
-  const wisps = [[-1, 0.15], [1, 0.18], [-1, 0.48], [1, 0.44], [-1, 0.72], [1, 0.70]];
-  for (const [side, vpos] of wisps) {
-    const wy = crownTop + crownH * vpos;
-    const wx = cx + side * crownW * (0.80 + Math.abs(vpos - 0.45) * 0.25);
-    ctx.beginPath();
-    ctx.moveTo(wx, wy);
-    ctx.lineTo(wx + side * crownW * 0.22, wy + crownH * 0.06);
-    ctx.stroke();
-  }
-}
-
-function drawPuttingGreen(ctx, cx, gY, w, h) {
-  const rX = w * 0.062, rY = h * 0.028;
-  const g = ctx.createRadialGradient(cx, gY, rX * 0.1, cx, gY, rX);
-  g.addColorStop(0, 'rgba(46,160,40,0.88)');
-  g.addColorStop(0.7, 'rgba(34,128,28,0.80)');
-  g.addColorStop(1, 'rgba(22,96,18,0.40)');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.ellipse(cx, gY, rX, rY, 0, 0, Math.PI * 2); ctx.fill();
-  // Subtle fringe edge
-  ctx.strokeStyle = 'rgba(20,80,16,0.30)'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.ellipse(cx, gY, rX, rY, 0, 0, Math.PI * 2); ctx.stroke();
-}
-
-function drawSandBunker(ctx, cx, cy, w, h) {
-  const rX = w * 0.038, rY = h * 0.018;
-  // Sand fill — kidney-ish via slight x-skew
-  const sg = ctx.createRadialGradient(cx, cy, rX * 0.05, cx + rX * 0.2, cy - rY * 0.3, rX);
-  sg.addColorStop(0, 'rgba(240,224,170,0.95)');
-  sg.addColorStop(0.6, 'rgba(210,190,130,0.88)');
-  sg.addColorStop(1, 'rgba(180,158,100,0.50)');
-  ctx.fillStyle = sg;
-  ctx.beginPath(); ctx.ellipse(cx, cy, rX, rY, -0.25, 0, Math.PI * 2); ctx.fill();
-  // Thin lip shadow
-  ctx.strokeStyle = 'rgba(100,80,30,0.28)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.ellipse(cx, cy, rX, rY, -0.25, 0, Math.PI * 2); ctx.stroke();
-}
-
-function drawMastersFlag(ctx, cx, groundY, h, t) {
-  // poleH sized so the flag tip sits ~12% from canvas top regardless of groundY
-  const poleH = groundY - h * 0.12;
-
-  // Hole cup
-  ctx.fillStyle = 'rgba(8,6,6,0.72)';
-  ctx.beginPath(); ctx.ellipse(cx, groundY, Math.max(poleH*0.06,3), Math.max(poleH*0.025,1.5), 0, 0, Math.PI*2); ctx.fill();
-
-  // Pole (white, like Augusta)
-  ctx.strokeStyle = 'rgba(240,240,238,0.94)';
-  ctx.lineWidth = Math.max(poleH * 0.022, 1.5); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(cx, groundY - 1); ctx.lineTo(cx, groundY - poleH); ctx.stroke();
-
-  // Waving red flag
-  const fw = poleH * 0.38, fh = poleH * 0.26, wp = t * 0.042;
-  ctx.fillStyle = 'rgba(200,28,28,0.94)';
-  ctx.beginPath();
-  ctx.moveTo(cx, groundY - poleH);
-  ctx.quadraticCurveTo(
-    cx + fw*0.55, groundY - poleH + fh*0.44 + Math.sin(wp)*fh*0.22,
-    cx + fw,      groundY - poleH + fh      + Math.sin(wp*1.3+0.4)*fh*0.18
-  );
-  ctx.lineTo(cx, groundY - poleH + fh);
-  ctx.closePath(); ctx.fill();
-}
-
-function drawStoneBridge(ctx, cx, creekY, bw, h) {
-  // Segmental arch bridge — lower half extends below canvas bottom.
-  // Visible: road deck + parapet walls, stonework spandrel, and the arch curve.
-  // Arch span ties directly to bw so proportions hold at any width.
-
-  const roadY    = creekY - h * 0.20;   // road surface above creek
-  const sH       = Math.max(h * 0.052, 3);
-  const wallH    = Math.max(h * 0.060, 3.5);
-  const copH     = Math.max(h * 0.016, 1.2);
-  const vW       = Math.max(h * 0.054, 2.8);
-  const topY     = roadY - wallH - copH;  // top of parapet coping
-  const bL       = cx - bw * 0.5;
-  const bR       = cx + bw * 0.5;
-
-  // Arch geometry: place spring points below canvas so only the top of the arch is visible.
-  // archR solved from: chord = 2*halfSpan, rise = springY - apexY.
-  const halfSpan = bw * 0.43;            // clear half-span of arch opening
-  const apexY    = creekY + h * 0.01;   // arch top sits just inside bridge body at creek level
-  const springY  = h + 6;               // spring points below canvas
-  const d        = springY - apexY;
-  const archR    = (d * d + halfSpan * halfSpan) / (2 * d);
-  const archCy   = apexY + archR;       // circle centre (well below canvas)
-  const startA   = Math.atan2(springY - archCy, -halfSpan);  // left spring angle
-  const endA     = Math.atan2(springY - archCy,  halfSpan);  // right spring angle
-
-  const sB = 'rgba(168,160,148,0.94)';
-  const sM = 'rgba(148,140,128,0.92)';
-  const sD = 'rgba(112,104,92,0.93)';
-  const sL = 'rgba(190,184,172,0.88)';
-  const sJ = 'rgba(65,55,42,0.30)';
-  const cols = [sB, sM, sL, sM, sD, sB, sM];
-
-  const course = (x1, x2, y, col, row) => {
-    if (x2 - x1 < 1) return;
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.rect(x1, y, x2 - x1, sH); ctx.fill();
-    ctx.strokeStyle = sJ; ctx.lineWidth = 0.75;
-    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
-    const jW = sH * 2.5, off = (row % 2) * jW * 0.5;
-    for (let jx = x1 + off; jx < x2; jx += jW) {
-      ctx.beginPath(); ctx.moveTo(jx, y); ctx.lineTo(jx, y + sH); ctx.stroke();
+  // tall pines: thin bare trunks, clumps of needles up top
+  const pine = (x, th) => {
+    const base = ground(x) + 2*k, top = base - th;
+    b.strokeStyle = '#6b4630'; b.lineCap = 'round'; b.lineWidth = 2*k; b.beginPath(); b.moveTo(x, base); b.quadraticCurveTo(x + rand(-2,2)*k, base - th*0.5, x, top + 3*k); b.stroke();
+    const clumps = [[0, 0.02, 5.5], [-5, 0.15, 6], [5.5, 0.20, 6.5], [-3.5, 0.32, 7], [4, 0.40, 5]];
+    for (const [dx, fy, r] of clumps) {
+      const cx = x + (dx + rand(-1,1))*k, cy = top + th*fy;
+      for (let i = 0; i < 46; i++) {
+        const a = rand(0,T), d = Math.sqrt(Math.random()), px = cx + Math.cos(a)*d*r*k, py = cy + Math.sin(a)*d*r*0.48*k;
+        b.strokeStyle = py < cy - r*0.12*k ? '#3f8a45' : py > cy + r*0.15*k ? '#17462a' : '#256536';
+        b.lineWidth = 0.8*k; b.beginPath(); b.moveTo(px, py); b.lineTo(px + rand(-2.4,2.4)*k, py + rand(-1.4,0.9)*k); b.stroke();
+      }
     }
   };
+  for (const [f, th] of [[0.012,40],[0.035,33],[0.060,42],[0.155,28],[0.46,30],[0.485,38],[0.73,26],[0.905,37],[0.935,43],[0.97,32],[0.99,40]]) pine(f*w, th*k);
 
-  // 1. Solid stone fill from parapet top to below canvas
-  ctx.fillStyle = sM;
-  ctx.beginPath(); ctx.rect(bL, topY, bw, h + 8 - topY); ctx.fill();
-
-  // 2. Stone courses across full bridge width
-  let row = 0;
-  for (let y = topY; y < h + 8; y += sH, row++) {
-    course(bL, bR, y, cols[row % cols.length], row);
-  }
-
-  // 3. Arch opening — dark interior
-  ctx.fillStyle = 'rgba(10,15,6,0.90)';
-  ctx.beginPath();
-  ctx.moveTo(cx - halfSpan, springY);
-  ctx.arc(cx, archCy, archR, startA, endA, false);  // upper arc: upper-left → apex → upper-right
-  ctx.lineTo(cx + halfSpan, h + 8);
-  ctx.lineTo(cx - halfSpan, h + 8);
-  ctx.closePath(); ctx.fill();
-
-  // 4. Water shimmer visible at canvas bottom through arch
-  const wHalf = halfSpan * 0.78;
-  ctx.fillStyle = 'rgba(48,128,192,0.38)';
-  ctx.beginPath();
-  ctx.moveTo(cx - wHalf, h - 4);
-  for (let x = cx - wHalf; x <= cx + wHalf; x += 4) ctx.lineTo(x, h - 4 + Math.sin((x - cx) * 0.10) * 2);
-  ctx.lineTo(cx + wHalf, h + 8); ctx.lineTo(cx - wHalf, h + 8);
-  ctx.closePath(); ctx.fill();
-
-  // 5. Voussoir arch ring (thick stroke centred on archR)
-  ctx.strokeStyle = sD; ctx.lineWidth = vW; ctx.lineCap = 'butt';
-  ctx.beginPath(); ctx.arc(cx, archCy, archR, startA, endA, false); ctx.stroke();
-
-  // 6. Radial voussoir joint lines
-  const sweep = endA - startA;   // positive: startA (upper-left) → endA (upper-right) clockwise
-  ctx.strokeStyle = sJ; ctx.lineWidth = 0.9;
-  for (let i = 1; i < 11; i++) {
-    const a = startA + (i / 11) * sweep;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * (archR - vW * 0.40), archCy + Math.sin(a) * (archR - vW * 0.40));
-    ctx.lineTo(cx + Math.cos(a) * (archR + vW * 0.62), archCy + Math.sin(a) * (archR + vW * 0.62));
-    ctx.stroke();
-  }
-
-  // 7. Crown highlight on keystone zone
-  const midA = (startA + endA) / 2;
-  ctx.strokeStyle = 'rgba(196,188,174,0.38)'; ctx.lineWidth = vW * 0.20;
-  ctx.beginPath(); ctx.arc(cx, archCy, archR + vW * 0.12, midA - sweep * 0.28, midA + sweep * 0.28, false); ctx.stroke();
-
-  // 8. Parapet wall courses (full width) + coping capstones
-  let pr = 0;
-  for (let y = topY + copH; y < roadY; y += sH, pr++) {
-    course(bL, bR, y, cols[(pr + 4) % cols.length], pr + 20);
-  }
-  ctx.fillStyle = sL;
-  ctx.beginPath(); ctx.rect(bL - 1.5, topY, bw + 3, copH); ctx.fill();
-  ctx.strokeStyle = sJ; ctx.lineWidth = 0.75;
-  ctx.beginPath(); ctx.moveTo(bL - 1.5, topY);        ctx.lineTo(bR + 1.5, topY);        ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(bL - 1.5, topY + copH); ctx.lineTo(bR + 1.5, topY + copH); ctx.stroke();
-  for (let jx = bL; jx < bR; jx += sH * 2.2) {
-    ctx.beginPath(); ctx.moveTo(jx, topY); ctx.lineTo(jx, topY + copH); ctx.stroke();
-  }
-
-  // 9. Road crown
-  const crownPeak = h * 0.020;
-  ctx.fillStyle = sL;
-  ctx.beginPath();
-  ctx.moveTo(bL, roadY);
-  ctx.quadraticCurveTo(cx, roadY - crownPeak, bR, roadY);
-  ctx.lineTo(bR, roadY + sH * 0.4);
-  ctx.quadraticCurveTo(cx, roadY + sH * 0.4 - crownPeak, bL, roadY + sH * 0.4);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = sJ; ctx.lineWidth = 0.8;
-  ctx.beginPath(); ctx.moveTo(bL, roadY); ctx.quadraticCurveTo(cx, roadY - crownPeak, bR, roadY); ctx.stroke();
-}
-
-function initMasters(w, h) {
-  // Dense clusters with tight spacing (~0.03–0.05 apart within cluster)
-  // Gaps around bridge centre (0.31) and flagstick (0.40)
-  const treeData = [
-    // Cluster A — far left (4 trees)
-    { xFrac: 0.01, hFrac: 0.56 }, { xFrac: 0.05, hFrac: 0.48 },
-    { xFrac: 0.09, hFrac: 0.54 }, { xFrac: 0.13, hFrac: 0.50 },
-    // Cluster B — left (3 trees)
-    { xFrac: 0.18, hFrac: 0.52 }, { xFrac: 0.22, hFrac: 0.46 }, { xFrac: 0.26, hFrac: 0.55 },
-    // [bridge at 0.31, gap ~0.28–0.35]
-    // Cluster C — just right of bridge (3 trees)
-    { xFrac: 0.37, hFrac: 0.50 }, { xFrac: 0.41, hFrac: 0.54 }, { xFrac: 0.45, hFrac: 0.47 },
-    // [flagstick at 0.40 — trees cluster around it, flag reads through]
-    // Cluster D — centre-right (4 trees)
-    { xFrac: 0.51, hFrac: 0.53 }, { xFrac: 0.55, hFrac: 0.46 },
-    { xFrac: 0.59, hFrac: 0.55 }, { xFrac: 0.63, hFrac: 0.49 },
-    // Cluster E — right (3 trees)
-    { xFrac: 0.68, hFrac: 0.52 }, { xFrac: 0.72, hFrac: 0.57 }, { xFrac: 0.76, hFrac: 0.47 },
-    // Cluster F — right (3 trees)
-    { xFrac: 0.81, hFrac: 0.54 }, { xFrac: 0.85, hFrac: 0.50 }, { xFrac: 0.89, hFrac: 0.56 },
-    // Cluster G — far right (4 trees)
-    { xFrac: 0.93, hFrac: 0.48 }, { xFrac: 0.96, hFrac: 0.54 },
-    { xFrac: 0.99, hFrac: 0.51 }, { xFrac: 1.02, hFrac: 0.57 },
-  ];
-
-  const azaleaSeeds = [
-    { xFrac: 0.07, rFrac: 0.30, phase: 0.0 },
-    { xFrac: 0.28, rFrac: 0.25, phase: 1.5 },
-    { xFrac: 0.52, rFrac: 0.32, phase: 2.8 },
-    { xFrac: 0.76, rFrac: 0.26, phase: 0.9 },
-    { xFrac: 0.93, rFrac: 0.28, phase: 3.2 },
-  ];
-
-  // Phyllotaxis (golden angle) spiral for natural-looking bloom placement
-  const azaleas = azaleaSeeds.map((az) => ({
-    ...az,
-    blooms: Array.from({ length: 18 }, (_, i) => ({
-      r:     Math.sqrt((i + 0.5) / 18) * 0.88,
-      theta: i * 2.3998 + az.phase,
-    })),
-  }));
-
-  const petals = Array.from({ length: 24 }, (_, i) => ({
-    x:    (i * 139.4) % w,
-    y:    ((i * 107) % (h * 2)) - h * 0.5,
-    vx:   ((i % 7) - 3) * 0.16,
-    vy:   0.24 + (i % 8) * 0.065,
-    rot:  (i * 59) % (Math.PI * 2),
-    rotV: ((i % 5) - 2) * 0.030,
-    r:    2.4 + (i % 5) * 0.7,
-    pink: i % 4 !== 0,
-    alpha: 0.50 + (i % 6) * 0.08,
-  }));
-
-  return { trees: treeData, azaleas, petals, ballTimer: 0, ballActive: false, ballStartT: 0, ballTotalF: 215, ballFromLeft: true };
-}
-
-function drawMasters(ctx, w, h, t, s, isTest) {
-  const T = isTest ? t * 2.5 : t;
-
-  // ── rolling fairway — back layer ──
-  ctx.fillStyle = 'rgba(38,98,28,0.52)';
-  ctx.beginPath(); ctx.moveTo(0, h);
-  for (let x = 0; x <= w; x += 5) {
-    ctx.lineTo(x, h*0.42 + Math.sin(x/w*Math.PI*2.5+0.8)*h*0.10 + Math.sin(x/w*Math.PI*5+1.5)*h*0.04);
-  }
-  ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-
-  // ── rolling fairway — front layer ──
-  const fg = ctx.createLinearGradient(0, h*0.58, 0, h);
-  fg.addColorStop(0, 'rgba(30,126,26,0.70)');
-  fg.addColorStop(1, 'rgba(14,80,14,0.84)');
-  ctx.fillStyle = fg;
-  ctx.beginPath(); ctx.moveTo(0, h);
-  for (let x = 0; x <= w; x += 5) ctx.lineTo(x, mastersGroundY(x/w, h));
-  ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-
-  // ── Rae's Creek ──
-  ctx.strokeStyle = 'rgba(62,144,208,0.28)';
-  ctx.lineWidth = h * 0.030; ctx.lineCap = 'butt';
-  ctx.beginPath(); ctx.moveTo(0, h * 0.775);
-  for (let x = 0; x <= w; x += 6) ctx.lineTo(x, h*0.775 + Math.sin(x*0.022 + T*0.010)*h*0.015);
-  ctx.stroke();
-
-  // ── stone bridge over creek ──
-  drawStoneBridge(ctx, w * 0.31, h * 0.775, w * 0.24, h);
-
-  // ── putting green + sand bunker near hole ──
-  const greenGY = mastersGroundY(0.40, h);
-  drawPuttingGreen(ctx, w * 0.40, greenGY, w, h);
-  drawSandBunker(ctx, w * 0.345, greenGY + h * 0.008, w, h);
-
-  // ── pine trees ──
-  for (const tr of s.trees) drawAugustaPine(ctx, tr.xFrac*w, mastersGroundY(tr.xFrac, h), h*tr.hFrac);
-
-  // ── azalea bushes ──
-  for (const az of s.azaleas) {
-    const bx = az.xFrac * w;
-    const br = h * az.rFrac;
-    const gY = mastersGroundY(az.xFrac, h);
-    const cy = gY - br * 0.48;
-    const sway = Math.sin(T * 0.011 + az.phase) * 0.04;
-
-    // Foliage base
-    ctx.fillStyle = 'rgba(18,72,14,0.86)';
-    ctx.beginPath(); ctx.arc(bx, cy, br, 0, Math.PI*2); ctx.fill();
-
-    // Blooms (only on upper portion)
-    for (const bl of az.blooms) {
-      const bx2 = bx + Math.cos(bl.theta + sway) * bl.r * br;
-      const by2 = cy + Math.sin(bl.theta + sway) * bl.r * br;
-      if (by2 < gY - br * 0.05) drawAzaleaBloom(ctx, bx2, by2, br * 0.17);
+  // azalea banks: low mounds packed with blooms
+  const bank = (x, wide, tall, cols) => {
+    const base = ground(x) + 3*k;
+    for (let i = 0; i < wide*0.55; i++) { const u = rand(-1,1); dot(x + u*wide*k, base - rand(0, tall*(1 - u*u))*k, rand(2.2,3.6)*k, ['#1f5b2a','#2c7235'][i % 2]); }
+    for (let i = 0; i < wide*3.2; i++) {
+      const u = rand(-1,1), y = base - (Math.sqrt(Math.random())*tall*(1 - u*u) + 1)*k;
+      dot(x + u*wide*k, y, rand(0.8,1.6)*k, cols[Math.floor(rand(0,cols.length))]);
     }
-  }
+  };
+  bank(w*0.10, 34, 14, ['#ec2f7b','#ff67a6','#ff9cc4']);
+  bank(w*0.135, 20, 9, ['#ffffff','#ffe3ee']);
+  bank(w*0.50, 26, 11, ['#d61f5f','#f5427f','#ff8fb5']);
+  bank(w*0.945, 36, 15, ['#ec2f7b','#ff67a6','#ffffff']);
 
-  // ── flagstick — positioned on a clearing between trees ──
-  const flagGY = mastersGroundY(0.40, h);
-  drawMastersFlag(ctx, w * 0.40, flagGY, h, T);
+  // creek with a stone arch bridge
+  const cy = h*0.92;
+  const water = b.createLinearGradient(0, cy - 4*k, 0, h); water.addColorStop(0, '#8ec9ea'); water.addColorStop(1, '#3d7fb4');
+  b.fillStyle = water; b.beginPath(); b.moveTo(w*0.53, h); b.bezierCurveTo(w*0.56, cy - 6*k, w*0.60, cy - 3*k, w*BRIDGE, cy - 4*k); b.bezierCurveTo(w*0.69, cy - 5*k, w*0.71, cy - 2*k, w*0.75, h); b.fill();
+  const bx = w*BRIDGE, half = 46*k, deck = (u) => h - 9*k - Math.cos(u*Math.PI/2)*11*k;
+  b.fillStyle = '#a99c8b'; b.beginPath(); b.moveTo(bx - half, h);
+  for (let i = -20; i <= 20; i++) b.lineTo(bx + i/20*half, deck(i/20));
+  b.lineTo(bx + half, h); b.lineTo(bx + 25*k, h); b.ellipse(bx, h, 25*k, 13*k, 0, 0, Math.PI, true); b.closePath(); b.fill();
+  for (let i = 0; i < 150; i++) { const u = rand(-0.97,0.97), x = bx + u*half, y = rand(deck(u) + 1.5*k, h); if (((x-bx)/(27*k))**2 + ((y-h)/(15*k))**2 < 1) continue; b.fillStyle = ['rgba(90,80,68,0.35)','rgba(235,226,210,0.40)'][i % 2]; b.fillRect(x, y, rand(2.5,5)*k, 1.6*k); }
+  b.strokeStyle = '#d9cdb8'; b.lineWidth = 2*k; b.beginPath(); b.ellipse(bx, h, 26*k, 14*k, 0, Math.PI, 0); b.stroke();
+  b.strokeStyle = '#e6dccb'; b.lineWidth = 2.6*k; b.beginPath(); for (let i = -20; i <= 20; i++) { const x = bx + i/20*half, y = deck(i/20); i === -20 ? b.moveTo(x,y) : b.lineTo(x,y); } b.stroke();
 
-  // ── golf ball: arc → roll on green → drop into cup ──
-  // Phase 0–0.50: aerial arc from edge, landing near hole
-  // Phase 0.50–0.80: roll along green toward cup (easeOut)
-  // Phase 0.80–1.00: shrink into cup
-  s.ballTimer++;
-  if (s.ballTimer >= (isTest ? 240 : 700) && !s.ballActive) {
-    s.ballActive = true; s.ballStartT = t; s.ballFromLeft = !s.ballFromLeft;
-  }
-  if (s.ballActive) {
-    const prog = (t - s.ballStartT) / s.ballTotalF;
-    if (prog >= 1) { s.ballActive = false; s.ballTimer = 0; }
-    else {
-      const holeX = w * 0.40;
-      const holeY = mastersGroundY(0.40, h);
-      // Landing spot just short of hole
-      const landX = s.ballFromLeft ? holeX - w * 0.06 : holeX + w * 0.06;
-      const landY = mastersGroundY(landX / w, h);
+  // green, bunkers, cup
+  const hx = w*HOLE, gy = ground(hx) + 2*k;
+  b.fillStyle = '#4ea23c'; b.beginPath(); b.ellipse(hx, gy + k, 52*k, 7*k, 0, 0, T); b.fill();
+  b.fillStyle = '#86d466'; b.beginPath(); b.ellipse(hx, gy + k, 44*k, 5.2*k, 0, 0, T); b.fill();
+  for (const [dx, rw] of [[-55, 14], [50, 11]]) { b.fillStyle = '#efe0ae'; b.beginPath(); b.ellipse(hx + dx*k, gy + 5*k, rw*k, 3.6*k, -0.1, 0, T); b.fill(); b.strokeStyle = '#c4ae74'; b.lineWidth = 0.8*k; b.stroke(); }
+  b.fillStyle = '#10300f'; b.beginPath(); b.ellipse(hx, gy, 3.4*k, 1.3*k, 0, 0, T); b.fill();
 
-      let bx, by, br;
+  const petals = Array.from({ length: Math.round(w/60) }, () => ({ x: rand(0,w), y: rand(-h,h), v: rand(6,12)*k, drift: rand(-6,3)*k, s: rand(1.6,2.8)*k, rot: rand(0,T), spin: rand(-2,2), col: ['#ff6fa8','#ffb1cd','#ffffff'][Math.floor(rand(0,3))] }));
+  const glints = Array.from({ length: 7 }, () => ({ x: w*rand(0.565,0.715), p: rand(0,T) }));
+  let shot = null, next = 1.2;
 
-      if (prog < 0.50) {
-        // Aerial phase
-        const p = prog / 0.50;
-        const fromX = s.ballFromLeft ? w * 0.04 : w * 0.96;
-        bx = fromX + (landX - fromX) * p;
-        const apex = h * 0.07;
-        by = landY - (landY - apex) * Math.sin(p * Math.PI);
-        br = h * 0.038;
-
-        // Shadow
-        const sA = 0.08 * (1 - Math.sin(p * Math.PI) * 0.65);
-        ctx.fillStyle = `rgba(0,0,0,${sA.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.ellipse(bx, mastersGroundY(bx / w, h) + br * 0.2, br * (0.35 + Math.sin(p * Math.PI) * 0.55), br * 0.18, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (prog < 0.80) {
-        // Roll phase — easeOut toward cup
-        const p = (prog - 0.50) / 0.30;
-        const ease = 1 - (1 - p) * (1 - p);
-        bx = landX + (holeX - landX) * ease;
-        by = mastersGroundY(bx / w, h) - h * 0.012;
-        br = h * 0.038;
-
-        // Rolling shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.10)';
-        ctx.beginPath();
-        ctx.ellipse(bx, by + br * 0.9, br * 0.9, br * 0.22, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // Drop phase — shrink into cup
-        const p = (prog - 0.80) / 0.20;
-        bx = holeX;
-        by = holeY - h * 0.012 * (1 - p);
-        br = h * 0.038 * (1 - p);
-      }
-
-      if (br > 0.5) {
-        // Ball
-        const bg = ctx.createRadialGradient(bx - br * 0.30, by - br * 0.30, br * 0.04, bx, by, br);
-        bg.addColorStop(0, 'rgba(255,255,255,0.98)');
-        bg.addColorStop(0.55, 'rgba(238,238,238,0.95)');
-        bg.addColorStop(1, 'rgba(198,198,198,0.90)');
-        ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-
-        // Dimples
-        ctx.fillStyle = 'rgba(170,170,170,0.42)';
-        for (let i = 0; i < 5; i++) {
-          const da = (i / 5) * Math.PI * 2 + T * 0.07;
-          ctx.beginPath(); ctx.arc(bx + Math.cos(da) * br * 0.48, by + Math.sin(da) * br * 0.48, br * 0.14, 0, Math.PI * 2); ctx.fill();
-        }
-      }
+  return (c, dt, t) => {
+    c.drawImage(bg, 0, 0, w, h);
+    c.lineWidth = 0.8*k; c.lineCap = 'round';
+    for (const g of glints) { const a = Math.max(0, Math.sin(t*2 + g.p)); if (Math.abs(g.x - w*BRIDGE) < 26*k || a < 0.2) continue; c.strokeStyle = `rgba(255,255,255,${a*0.8})`; c.beginPath(); c.moveTo(g.x, h - 2.5*k); c.lineTo(g.x + 5*k, h - 2.5*k); c.stroke(); }
+    // flag
+    const top = gy - 27*k;
+    c.strokeStyle = '#f4f4f0'; c.lineWidth = 1.3*k; c.beginPath(); c.moveTo(hx, gy); c.lineTo(hx, top); c.stroke();
+    c.fillStyle = '#ffdc1f'; c.strokeStyle = '#c59a00'; c.lineWidth = 0.6*k; c.beginPath(); c.moveTo(hx, top);
+    for (let i = 1; i <= 8; i++) c.lineTo(hx + i*1.7*k, top + i*0.5*k + Math.sin(t*6 - i*0.8)*i*0.18*k);
+    for (let i = 8; i >= 1; i--) c.lineTo(hx + i*1.7*k, top + (9 - i*0.55)*k + Math.sin(t*6 - i*0.8)*i*0.18*k);
+    c.lineTo(hx, top + 9*k); c.closePath(); c.fill(); c.stroke();
+    // the shot: high arc, two bounces, roll, drop
+    if (!shot && t > next) shot = { t: 0, from: w*0.30 };
+    if (shot) {
+      shot.t += dt;
+      const p = shot.t, land = hx - 70*k;
+      let x, y, r = 2.2*k;
+      if (p < 2.0) { const u = p/2; x = shot.from + (land - shot.from)*u; y = gy + (ground(shot.from) - gy)*(1-u) - Math.sin(u*Math.PI)*(h*0.66); }
+      else if (p < 2.9) { const u = (p-2)/0.9; x = land + 34*k*u; y = gy - Math.abs(Math.sin(u*Math.PI*2))*(1-u)*14*k; }
+      else if (p < 4.1) { const u = (p-2.9)/1.2, e = 1 - (1-u)*(1-u); x = land + 34*k + 36*k*e; y = gy; }
+      else { x = hx; y = gy; r *= Math.max(0, 1 - (p-4.1)/0.25); }
+      if (p < 2.0) for (let i = 1; i <= 7; i++) { const u = Math.max(0, (p - i*0.05)/2); c.fillStyle = `rgba(255,255,255,${0.5 - i*0.065})`; c.beginPath(); c.arc(shot.from + (land - shot.from)*u, gy + (ground(shot.from) - gy)*(1-u) - Math.sin(u*Math.PI)*h*0.66 - r*0.8, r*(1 - i*0.09), 0, T); c.fill(); }
+      if (r > 0.2) { c.fillStyle = '#fff'; c.strokeStyle = 'rgba(60,70,60,0.7)'; c.lineWidth = 0.6*k; c.beginPath(); c.arc(x, y - r*0.8, r, 0, T); c.fill(); c.stroke(); }
+      if (p > 4.2) { const u = (p-4.2)/1.0; for (let i = 0; i < 9; i++) { const a = Math.PI + i/8*Math.PI; c.fillStyle = `rgba(255,${i % 2 ? 220 : 110},${i % 2 ? 40 : 170},${Math.max(0, 1-u)})`; c.beginPath(); c.arc(hx + Math.cos(a)*u*20*k, gy + Math.sin(a)*u*22*k + u*u*12*k, 1.4*k, 0, T); c.fill(); } }
+      if (p > 5.3) { shot = null; next = t + rand(5,9); }
     }
-  }
-
-  // ── falling azalea & dogwood petals ──
-  for (const p of s.petals) {
-    p.x += p.vx + Math.sin(T*0.015 + p.x*0.003) * 0.20;
-    p.y += p.vy; p.rot += p.rotV;
-    if (p.y > h+8) { p.y = -8; p.x = Math.random()*w; }
-    if (p.x > w+8) p.x = -8; if (p.x < -8) p.x = w+8;
-    ctx.save();
-    ctx.globalAlpha = p.alpha;
-    ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-    ctx.fillStyle = p.pink ? 'rgba(220,30,108,0.82)' : 'rgba(248,236,248,0.80)';
-    ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r*1.80, 0, 0, Math.PI*2); ctx.fill();
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
+    for (const q of petals) {
+      q.y += q.v*dt; q.x += (q.drift + Math.sin(t + q.rot)*5*k)*dt; q.rot += q.spin*dt;
+      if (q.y > h+4) { q.y = -4; q.x = rand(0,w); } if (q.x < -4) q.x = w+4;
+      c.fillStyle = q.col; c.beginPath(); c.ellipse(q.x, q.y, q.s, q.s*0.55*(0.4 + Math.abs(Math.sin(q.rot))), q.rot, 0, T); c.fill();
+    }
+  };
 }
 
 // ─── component ────────────────────────────────────────────────────────────────
 
 const DRAW_MAP = {
-  masters:      { init: initMasters,      draw: drawMasters },
+  masters:      timedScene(golfScene),
   halloween:    { init: initHalloween,    draw: drawHalloween },
   christmas:    { init: initChristmas,    draw: drawChristmas },
   newyears:     { init: initNewYears,     draw: drawNewYears },

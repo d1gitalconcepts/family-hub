@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.5';
+export const APP_VERSION = '1.24.6';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.6',
+    date: 'December 2026',
+    notes: [
+      'New Masters scene: tall pines, azalea banks, a stone bridge over the creek and a golf shot that finds the cup',
+    ],
+  },
   {
     version: '1.24.5',
     date: 'December 2026',
