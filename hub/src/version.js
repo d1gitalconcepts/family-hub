@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.13';
+export const APP_VERSION = '1.24.14';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.14',
+    date: 'December 2026',
+    notes: [
+      'Father\'s Day: the lawn is now mowed from a green and yellow riding mower',
+    ],
+  },
   {
     version: '1.24.13',
     date: 'December 2026',

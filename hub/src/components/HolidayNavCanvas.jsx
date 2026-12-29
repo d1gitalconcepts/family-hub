@@ -1224,18 +1224,27 @@ function yardScene(w, h) {
   function line(c, x1, y1, x2, y2, width, col) { c.strokeStyle = col; c.lineWidth = width*k; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
   function disc(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
 
-  function dad(c, mx, t) {      // pushing the mower, facing right in local space
-    c.save(); c.translate(mx, ground); c.scale(dir*k, k);
-    const step = Math.sin(t*7);
+  function dad(c, mx, t) {      // on a riding mower, facing right in local space
+    c.save(); c.translate(mx, ground); c.scale(dir*k*0.9, k*0.9); c.translate(0, Math.sin(t*24)*0.35);
+    const green = '#367c2b', dark = '#285d20', yellow = '#ffde00';
     const L = (x1,y1,x2,y2,wd,col) => { c.strokeStyle = col; c.lineWidth = wd; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); };
-    L(-24, -12, -24 + step*5, 1, 3.4, '#3d5a80'); L(-24, -12, -24 - step*5, 1, 3.4, '#2f4766');       // legs
-    L(-24, -13, -20, -24, 7, '#e0663f');                                                                 // shirt
-    L(-20, -22, -12, -15, 2.6, '#e8b48f');                                                              // arm
-    disc(c, -18.5, -30, 5, '#e8b48f'); c.fillStyle = '#2b6fb3'; c.beginPath(); c.arc(-18.5, -31.5, 5, Math.PI, 0); c.fill(); L(-15, -31.6, -11, -31.2, 1.8, '#2b6fb3');   // head and cap
-    L(-13, -15, -1, -5, 1.8, '#555');                                                                    // handle
-    c.fillStyle = '#d7322b'; c.beginPath(); c.roundRect(-3, -9, 19, 7, 3); c.fill();                     // deck
-    c.fillStyle = '#3a3a3a'; c.beginPath(); c.roundRect(2, -13, 8, 5, 2); c.fill();                       // engine
-    for (const wx of [0, 13]) { c.fillStyle = '#222'; c.beginPath(); c.arc(wx, -1.5, 3.2, 0, TAU); c.fill(); c.fillStyle = '#bbb'; c.beginPath(); c.arc(wx, -1.5, 1.2, 0, TAU); c.fill(); }
+    const box = (x, y, bw, bh, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, bw, bh, r); c.fill(); };
+    const wheel = (x, r) => { const y = 2 - r; disc(c, x, y, r, '#222'); disc(c, x, y, r*0.58, yellow); disc(c, x, y, r*0.18, '#8a7a00');
+      const a = t*42/r*0.7; L(x - Math.cos(a)*r*0.5, y - Math.sin(a)*r*0.5, x + Math.cos(a)*r*0.5, y + Math.sin(a)*r*0.5, 0.9, '#c9ae00'); };
+    L(-8, -19, -10, -28, 4, yellow);                                                       // seat back
+    box(-11, -20, 11, 3.6, 1.6, yellow);                                                   // seat
+    L(-4, -20, 5, -19, 4, '#3d5a80'); L(5, -19, 8, -11, 3.6, '#3d5a80'); L(8, -11, 11, -11, 2.6, '#5a3a22');   // leg
+    L(-4, -21, -3, -30, 7, '#e0663f');                                                     // shirt
+    L(-3, -28, 4, -24, 2.6, '#e8b48f'); L(4, -24, 8, -25, 2.4, '#e8b48f');                 // arm
+    disc(c, -1.5, -35.5, 4.8, '#e8b48f'); c.fillStyle = green; c.beginPath(); c.arc(-1.5, -37, 4.8, Math.PI, 0); c.fill(); L(1.5, -37.1, 6, -36.7, 1.8, green);   // head and cap
+    L(12, -16, 8, -24, 1.4, '#333'); L(5.5, -26, 10.5, -23.5, 2, '#222');                  // steering wheel
+    box(-15, -17, 17, 9, 3.5, green);                                                      // rear fender
+    box(-3, -11, 17, 5, 1.5, dark);                                                        // footwell
+    c.fillStyle = green; c.beginPath(); c.moveTo(11, -7); c.lineTo(11, -18); c.quadraticCurveTo(22, -18, 26, -13); c.lineTo(26, -7); c.closePath(); c.fill();   // hood
+    L(-13, -12.5, 25, -10.5, 1.5, yellow);                                                 // side stripe
+    disc(c, 24.6, -13, 1.3, '#fff6b0');                                                    // headlight
+    box(-5, -5, 19, 4.2, 2, dark);                                                         // cutting deck
+    wheel(-9, 8.5); wheel(20, 5.2);
     c.restore();
   }
 
