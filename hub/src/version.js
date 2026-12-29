@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.3';
+export const APP_VERSION = '1.24.4';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.4',
+    date: 'December 2026',
+    notes: [
+      'New Valentine\'s scene (Cupid\'s arrow, beating hearts, rose petals) and St. Patrick\'s scene (clover meadow with four-leaf clovers)',
+    ],
+  },
   {
     version: '1.24.3',
     date: 'December 2026',

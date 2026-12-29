@@ -82,61 +82,6 @@ export const HOLIDAYS = [
 
 function rand(min, max) { return min + Math.random() * (max - min); }
 
-function heart(ctx, cx, cy, size) {
-  ctx.save(); ctx.translate(cx, cy);
-  ctx.beginPath();
-  ctx.moveTo(0, size * 0.25);
-  ctx.bezierCurveTo(-size * 0.5, -size * 0.1, -size, size * 0.25, 0, size);
-  ctx.bezierCurveTo( size, size * 0.25,  size * 0.5, -size * 0.1, 0, size * 0.25);
-  ctx.closePath();
-  ctx.restore();
-}
-
-function cloverLeaf(ctx, lx, ly, r, angle) {
-  // Heart-shaped leaf — notch at (lx,ly), tip points outward at `angle`
-  ctx.save(); ctx.translate(lx, ly); ctx.rotate(angle);
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(-r*0.88, -r*0.04, -r*0.82, -r*0.88, 0, -r*0.95);
-  ctx.bezierCurveTo( r*0.82, -r*0.88,  r*0.88, -r*0.04, 0,       0);
-  ctx.closePath(); ctx.fill();
-  // Midrib
-  const prevStroke = ctx.strokeStyle, prevLW = ctx.lineWidth;
-  ctx.strokeStyle = 'rgba(14,92,26,0.40)'; ctx.lineWidth = r*0.07; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, -r*0.03); ctx.quadraticCurveTo(r*0.04, -r*0.48, 0, -r*0.90); ctx.stroke();
-  ctx.strokeStyle = prevStroke; ctx.lineWidth = prevLW;
-  ctx.restore();
-}
-
-function drawClover(ctx, cx, cy, r, leaves) {
-  const isFour = leaves === 4;
-  const offset = r * 0.30;
-  const cols = isFour
-    ? ['rgba(46,175,62,0.93)', 'rgba(34,155,50,0.91)']
-    : ['rgba(30,152,50,0.91)', 'rgba(20,128,38,0.89)'];
-  for (let i = 0; i < leaves; i++) {
-    const a = (i / leaves) * Math.PI * 2 - Math.PI / 2;
-    ctx.fillStyle = cols[i % 2];
-    cloverLeaf(ctx, cx + Math.cos(a)*offset, cy + Math.sin(a)*offset, r*0.76, a + Math.PI*0.5);
-  }
-  // Stem
-  ctx.strokeStyle = 'rgba(14,96,26,0.90)'; ctx.lineWidth = r*0.13; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(cx, cy + r*0.18);
-  ctx.bezierCurveTo(cx+r*0.18, cy+r*0.72, cx-r*0.10, cy+r*1.20, cx, cy+r*1.78); ctx.stroke();
-  // Gold sparkle on 4-leaf clovers
-  if (isFour) {
-    ctx.fillStyle = 'rgba(255,210,30,0.90)';
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i/8)*Math.PI*2 - Math.PI/4;
-      const len = i%2===0 ? r*0.22 : r*0.10;
-      i===0 ? ctx.moveTo(cx+Math.cos(a)*len, cy+Math.sin(a)*len)
-             : ctx.lineTo(cx+Math.cos(a)*len, cy+Math.sin(a)*len);
-    }
-    ctx.closePath(); ctx.fill();
-  }
-}
-
 function pumpkin(ctx, cx, cy, r) {
   const segs = [[-r * 0.38, r * 0.88, r * 0.62], [0, r, r * 0.78], [r * 0.38, r * 0.88, r * 0.62]];
   ctx.fillStyle = 'rgba(230,100,20,0.88)';
@@ -1017,100 +962,109 @@ function drawNewYears(ctx, w, h, t, s, isTest) {
 }
 
 // ─── Valentine's Day ──────────────────────────────────────────────────────────
+// Scenes built as `make(w, h) → draw(ctx, dt, time)` run on real time, so
+// they move at the same speed on any screen (see timedScene).
 
-function initValentines(w, h) {
-  return { hearts: Array.from({ length: 18 }, () => ({
-    x: rand(0,w), y: rand(0,h), size: rand(5,16), vy: rand(-0.3,-0.7),
-    vx: rand(-0.15,0.15), alpha: rand(0.5,0.9), hue: rand(340,380), phase: rand(0,Math.PI*2),
-  }))};
+const TAU = Math.PI * 2;
+function heartPath(c, x, y, s) { // centred, about 2s wide
+  c.beginPath(); c.moveTo(x, y + s*0.85);
+  c.bezierCurveTo(x - s*1.35, y - s*0.05, x - s*0.8, y - s*1.15, x, y - s*0.4);
+  c.bezierCurveTo(x + s*0.8, y - s*1.15, x + s*1.35, y - s*0.05, x, y + s*0.85); c.closePath();
+}
+function glossHeart(c, x, y, s, hue, a = 1) {
+  c.save(); c.globalAlpha = a;
+  const g = c.createRadialGradient(x - s*0.4, y - s*0.45, s*0.05, x, y, s*1.3);
+  g.addColorStop(0, `hsl(${hue},100%,82%)`); g.addColorStop(0.45, `hsl(${hue},85%,56%)`); g.addColorStop(1, `hsl(${hue},80%,36%)`);
+  c.fillStyle = g; heartPath(c, x, y, s); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.65)'; c.beginPath(); c.ellipse(x - s*0.45, y - s*0.35, s*0.22, s*0.13, -0.7, 0, TAU); c.fill();
+  c.restore();
+}
+function twinkle(c, x, y, r, a) {
+  c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = Math.max(0.7, r*0.22); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x-r, y); c.lineTo(x+r, y); c.moveTo(x, y-r); c.lineTo(x, y+r); c.stroke();
 }
 
-function drawValentines(ctx, w, h, t, s) {
-  for (const hrt of s.hearts) {
-    hrt.y += hrt.vy; hrt.x += hrt.vx + Math.sin(t*0.018+hrt.phase)*0.2;
-    if (hrt.y + hrt.size*2 < 0) { hrt.y = h+hrt.size; hrt.x = rand(0,w); }
-    const sz = hrt.size*(1 + 0.08*Math.sin(t*0.025+hrt.phase));
-    ctx.save(); ctx.globalAlpha = hrt.alpha;
-    ctx.fillStyle = `hsla(${hrt.hue%360},90%,60%,1)`;
-    heart(ctx, hrt.x, hrt.y, sz); ctx.fill();
-    ctx.restore();
-  }
+// Cupid's arrow, linked hearts that beat, and falling rose petals.
+function valArrow(w, h) {
+  const k = h/48;
+  const petals = Array.from({ length: Math.round(w/26) }, () => ({ x: rand(0,w), y: rand(-h,h), v: rand(5,12)*k, s: rand(2.5,4.8)*k, rot: rand(0,TAU), spin: rand(-1.5,1.5), flip: rand(0,TAU), hue: rand(342,358) }));
+  let arrow = null, next = 1.5; const trail = [];
+  return (c, dt, t) => {
+    for (const p of petals) {
+      p.y += p.v*dt; p.rot += p.spin*dt; p.flip += dt*2.5; if (p.y > h+8) { p.y = -8; p.x = rand(0,w); }
+      c.save(); c.translate(p.x + Math.sin(t + p.rot)*6*k, p.y); c.rotate(p.rot); c.scale(1, 0.25 + 0.75*Math.abs(Math.cos(p.flip)));
+      c.fillStyle = `hsla(${p.hue},78%,${Math.cos(p.flip) > 0 ? 45 : 62}%,0.85)`;
+      c.beginPath(); c.moveTo(0,-p.s); c.bezierCurveTo(p.s*1.2,-p.s, p.s*0.9,p.s*0.8, 0,p.s); c.bezierCurveTo(-p.s*0.9,p.s*0.8, -p.s*1.2,-p.s, 0,-p.s); c.fill(); c.restore();
+    }
+    const beat = 1 + 0.07*Math.pow(Math.max(0, Math.sin(t*4.2)), 6) + 0.05*Math.pow(Math.max(0, Math.sin(t*4.2 - 0.9)), 6);
+    for (const x of [w*0.08, w*0.92]) { glossHeart(c, x - 8*k, h*0.48, 13*k*beat, 350); glossHeart(c, x + 9*k, h*0.56, 11*k*beat, 335); }
+    if (!arrow && t > next) arrow = { x: -40*k, y: h*rand(0.3,0.7) };
+    if (arrow) {
+      arrow.x += w/4.5*dt;
+      const { x, y } = arrow;
+      if (Math.random() < 0.35) trail.push({ x: x - 30*k, y: y + rand(-5,5)*k, age: 0, s: rand(1.5,3)*k });
+      c.strokeStyle = '#a8742c'; c.lineWidth = 1.8*k; c.beginPath(); c.moveTo(x - 30*k, y); c.lineTo(x, y); c.stroke();
+      c.fillStyle = '#e8b33c'; c.save(); c.translate(x + 3*k, y); c.rotate(-Math.PI/2); heartPath(c, 0, 0, 5*k); c.fill(); c.restore();
+      c.strokeStyle = '#e8577a'; c.lineWidth = 1.4*k;
+      for (const o of [0,4,8]) { c.beginPath(); c.moveTo(x - (34 - o)*k, y - 5*k); c.lineTo(x - (29 - o)*k, y); c.lineTo(x - (34 - o)*k, y + 5*k); c.stroke(); }
+      if (x > w + 60*k) { arrow = null; next = t + rand(5,9); }
+    }
+    for (let i = trail.length-1; i >= 0; i--) { const s = trail[i]; s.age += dt; if (s.age > 1.2) { trail.splice(i,1); continue; } glossHeart(c, s.x, s.y - s.age*8*k, s.s, 345, 1 - s.age/1.2); }
+  };
 }
+
 
 // ─── St. Patrick's Day ────────────────────────────────────────────────────────
 
-function initStPatricks(w, h) {
-  return { shamrocks: Array.from({ length: 11 }, (_, i) => ({
-    x: rand(0,w), y: rand(0,h), r: rand(h*0.10, h*0.24),
-    vx: rand(-0.2,0.2), vy: rand(-0.1,0.1), phase: rand(0,Math.PI*2), alpha: rand(0.68,0.94),
-    isFour: i === 3 || i === 8,  // exactly 2 four-leaf clovers in the batch
-  }))};
+function shamrock(c, x, y, r, rot, leaves = 3, hue = 130) {
+  c.save(); c.translate(x, y); c.rotate(rot);
+  for (let i = 0; i < leaves; i++) {
+    c.save(); c.rotate(i/leaves*TAU);
+    const g = c.createLinearGradient(0, 0, 0, -r); g.addColorStop(0, `hsl(${hue},70%,22%)`); g.addColorStop(1, `hsl(${hue},62%,44%)`);
+    c.fillStyle = g; c.beginPath(); c.moveTo(0,0);
+    const s = leaves === 4 ? 0.62 : 0.75;
+    c.bezierCurveTo(-r*s, -r*0.3, -r*s*0.9, -r*1.12, 0, -r*0.78); c.bezierCurveTo(r*s*0.9, -r*1.12, r*s, -r*0.3, 0, 0); c.fill();
+    c.strokeStyle = 'rgba(210,255,200,0.45)'; c.lineWidth = Math.max(0.5, r*0.07); c.beginPath(); c.moveTo(0,-r*0.1); c.lineTo(0,-r*0.6); c.stroke();
+    c.restore();
+  }
+  c.restore();
+}
+// A clover meadow, drifting shamrocks and a glowing four-leaf at each end.
+function patMeadow(w, h) {
+  const k = h/48;
+  const meadow = Array.from({ length: Math.round(w/11) }, () => ({ x: rand(0,w), r: rand(4,7.5)*k, lift: rand(0,7)*k, p: rand(0,TAU), hue: rand(112,142) })).sort((a,b) => b.lift - a.lift);
+  const drift = Array.from({ length: Math.round(w/75) }, () => ({ x: rand(0,w), y: rand(-h,h), v: rand(5,11)*k, r: rand(3.5,6.5)*k, rot: rand(0,TAU), spin: rand(-0.8,0.8) }));
+  const lucky = [w*0.07, w*0.93];
+  return (c, dt, t) => {
+    for (const d of drift) { d.y += d.v*dt; d.rot += d.spin*dt; if (d.y > h+9) { d.y = -9; d.x = rand(0,w); } shamrock(c, d.x + Math.sin(t + d.rot)*7*k, d.y, d.r, d.rot); }
+    for (const m of meadow) {
+      const sway = Math.sin(t*1.2 + m.p + m.x*0.02)*2*k, y = h - 2*k - m.lift;
+      c.strokeStyle = 'hsl(125,55%,28%)'; c.lineWidth = 1.1*k; c.beginPath(); c.moveTo(m.x, h); c.quadraticCurveTo(m.x, y + 4*k, m.x + sway, y); c.stroke();
+      shamrock(c, m.x + sway, y, m.r, sway*0.08, 3, m.hue);
+    }
+    lucky.forEach((x, i) => {
+      const y = h*0.42 + Math.sin(t*1.5 + i*3)*2*k, pulse = 0.5 + 0.5*Math.sin(t*2 + i*2);
+      const g = c.createRadialGradient(x, y, 0, x, y, 24*k); g.addColorStop(0, `rgba(255,214,60,${0.45 + 0.3*pulse})`); g.addColorStop(1, 'rgba(255,214,60,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, 24*k, 0, TAU); c.fill();
+      c.strokeStyle = 'hsl(125,55%,26%)'; c.lineWidth = 2*k; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x+5*k, y+12*k, x, h); c.stroke();
+      shamrock(c, x, y, 14*k, 0.78 + Math.sin(t*0.8 + i)*0.15, 4);
+      twinkle(c, x + 11*k, y - 10*k, 4.5*k*pulse, pulse);
+    });
+  };
 }
 
-function drawStPatricks(ctx, w, h, t, s) {
-  // Pot of gold anchor position
-  const px = w*0.88, py = h*0.62, pr = h*0.32;
-
-  // Rainbow — left foot at bottom of nav, right foot lands in pot of gold
-  // Circle center found via perpendicular bisector of the two-foot chord
-  const arcCols=['#e83030','#f07030','#f0e030','#40d040','#3070e8','#8030c0'];
-  const ax = w*0.12, ay = h;   // left foot: bottom of nav
-  const bx = px,      by = py; // right foot: pot opening
-  const mx = (ax+bx)*0.5, my = (ay+by)*0.5;
-  const pdx = ay-by, pdy = bx-ax; // perpendicular to chord AB
-  const arcCx = mx + 0.45*pdx, arcCy = my + 0.45*pdy;
-  const baseR  = Math.hypot(ax - arcCx, ay - arcCy);
-  const startA = Math.atan2(ay - arcCy, ax - arcCx);
-  const endA   = Math.atan2(by - arcCy, bx - arcCx);
-  for (let i=0; i<arcCols.length; i++) {
-    const R = baseR - i * h * 0.09;
-    ctx.strokeStyle=arcCols[i]; ctx.lineWidth=h*0.11; ctx.globalAlpha=0.52;
-    ctx.beginPath(); ctx.arc(arcCx, arcCy, R, startA, endA, false); ctx.stroke();
-  }
-  ctx.globalAlpha=1;
-
-  // Cauldron/pot shape
-  const topW=pr*0.9, botW=pr*0.52, potH=pr*0.92;
-  ctx.fillStyle='rgba(22,18,18,0.93)';
-  ctx.beginPath();
-  ctx.moveTo(px-botW, py+potH);
-  ctx.lineTo(px+botW, py+potH);
-  ctx.lineTo(px+topW, py);
-  ctx.lineTo(px-topW, py);
-  ctx.closePath(); ctx.fill();
-  // Rim
-  ctx.fillStyle='rgba(42,36,36,0.96)';
-  ctx.beginPath(); ctx.ellipse(px,py,topW,topW*0.22,0,0,Math.PI*2); ctx.fill();
-  // Gold inside
-  ctx.fillStyle='rgba(245,196,36,0.94)';
-  ctx.beginPath(); ctx.ellipse(px,py,topW*0.84,topW*0.18,0,0,Math.PI*2); ctx.fill();
-  // Coin pile spilling up
-  const coinCols=['rgba(255,215,40,0.95)','rgba(240,190,30,0.90)','rgba(220,170,20,0.88)'];
-  for (let i=-2; i<=2; i++) {
-    ctx.fillStyle=coinCols[(i+2)%3];
-    ctx.beginPath(); ctx.ellipse(px+i*topW*0.3, py-topW*0.12, topW*0.2, topW*0.11, 0,0,Math.PI*2); ctx.fill();
-  }
-  // Loose coins on ground
-  for (let i=0; i<6; i++) {
-    ctx.fillStyle='rgba(255,210,35,0.88)';
-    ctx.beginPath(); ctx.ellipse(px-topW*0.6+i*topW*0.24, py+potH+pr*0.12, topW*0.13, topW*0.07, rand(-0.3,0.3),0,Math.PI*2); ctx.fill();
-  }
-  // Legs
-  ctx.fillStyle='rgba(22,18,18,0.9)';
-  for (const dx of [-botW*0.6, 0, botW*0.6]) {
-    ctx.beginPath(); ctx.ellipse(px+dx,py+potH+pr*0.04,pr*0.1,pr*0.07,0,0,Math.PI*2); ctx.fill();
-  }
-
-  // Shamrocks + 4-leaf clovers
-  for (const sh of s.shamrocks) {
-    sh.x+=sh.vx; sh.y+=sh.vy;
-    if (sh.x>w+sh.r*2) sh.x=-sh.r*2; if (sh.x<-sh.r*2) sh.x=w+sh.r*2;
-    if (sh.y>h+sh.r*2) sh.y=-sh.r*2; if (sh.y<-sh.r*2) sh.y=h+sh.r*2;
-    ctx.save(); ctx.globalAlpha=sh.alpha;
-    ctx.translate(sh.x, sh.y); ctx.rotate(Math.sin(t*0.012+sh.phase)*0.18);
-    drawClover(ctx, 0, 0, sh.r, sh.isFour ? 4 : 3);
-    ctx.restore();
-  }
+// Adapts a time-based scene to the { init, draw } pair the component expects.
+function timedScene(make) {
+  return {
+    init: (w, h) => ({ frame: make(w, h), last: null, time: 0 }),
+    draw: (ctx, w, h, t, s) => {
+      const ms = performance.now();
+      const dt = s.last === null ? 0 : Math.min(0.05, (ms - s.last) / 1000);
+      s.last = ms;
+      s.time += dt;
+      s.frame(ctx, dt, s.time);
+    },
+  };
 }
 
 // ─── Easter ───────────────────────────────────────────────────────────────────
@@ -1785,8 +1739,8 @@ const DRAW_MAP = {
   halloween:    { init: initHalloween,    draw: drawHalloween },
   christmas:    { init: initChristmas,    draw: drawChristmas },
   newyears:     { init: initNewYears,     draw: drawNewYears },
-  valentines:   { init: initValentines,   draw: drawValentines },
-  stpatricks:   { init: initStPatricks,   draw: drawStPatricks },
+  valentines:   timedScene(valArrow),
+  stpatricks:   timedScene(patMeadow),
   easter:       { init: initEaster,       draw: drawEaster },
   mothersday:   { init: initMothersDay,   draw: drawMothersDay },
   memorialday:  { init: initMemorialDay,  draw: drawMemorialDay },
