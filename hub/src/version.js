@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.7';
+export const APP_VERSION = '1.24.8';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.8',
+    date: 'December 2026',
+    notes: [
+      'New Memorial Day scene: a swaying poppy field with larger waving flags',
+    ],
+  },
   {
     version: '1.24.7',
     date: 'December 2026',

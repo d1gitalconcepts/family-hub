@@ -187,35 +187,6 @@ function grill(ctx, cx, cy, r) {
   ctx.beginPath(); ctx.roundRect(cx-r*0.15,cy-r*0.8,r*0.3,r*0.15,4); ctx.fill();
 }
 
-function drawPoppy(ctx, cx, cy, r) {
-  ctx.fillStyle = 'rgba(210,35,35,0.88)';
-  for (let i = 0; i < 4; i++) {
-    const a = (i/4)*Math.PI*2;
-    ctx.beginPath(); ctx.ellipse(cx+Math.cos(a)*r*0.45, cy+Math.sin(a)*r*0.45, r*0.52, r*0.38, a, 0, Math.PI*2); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(20,20,20,0.88)'; ctx.beginPath(); ctx.arc(cx,cy,r*0.25,0,Math.PI*2); ctx.fill();
-}
-
-function drawFlag(ctx, cx, cy, fw, fh, wavePhase) {
-  ctx.strokeStyle = 'rgba(120,100,60,0.85)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx,cy-fh*1.6); ctx.stroke();
-  const sh = fh / 13;
-  const redRows = new Set([0,2,4,6,8,10,12]);
-  for (let i = 0; i < 13; i++) {
-    const sy = cy - fh*1.58 + i*sh;
-    ctx.fillStyle = redRows.has(i) ? 'rgba(180,25,25,0.88)' : 'rgba(240,240,240,0.88)';
-    ctx.beginPath(); ctx.moveTo(cx, sy);
-    for (let x = 0; x <= fw; x += 4) { const wy = Math.sin(x/fw*Math.PI*1.5+wavePhase)*sh*0.3; ctx.lineTo(cx+x, sy+wy); }
-    for (let x = fw; x >= 0; x -= 4) { const wy = Math.sin(x/fw*Math.PI*1.5+wavePhase)*sh*0.3; ctx.lineTo(cx+x, sy+sh+wy); }
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(25,40,130,0.9)'; ctx.fillRect(cx, cy-fh*1.58, fw*0.4, sh*7);
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  for (let row = 0; row < 5; row++) for (let col = 0; col < (row%2===0?3:2); col++) {
-    ctx.beginPath(); ctx.arc(cx+fw*0.06+col*fw*0.13+(row%2===0?0:fw*0.065), cy-fh*1.52+row*sh*1.2, 1.5, 0, Math.PI*2); ctx.fill();
-  }
-}
-
 // ─── Halloween ────────────────────────────────────────────────────────────────
 
 function initHalloween(w, h) {
@@ -1179,16 +1150,74 @@ function gardenScene(w, h) {
 
 // ─── Memorial Day ─────────────────────────────────────────────────────────────
 
-function initMemorialDay(w, h) {
-  return {
-    poppies: Array.from({length:12},()=>({x:rand(0,w),baseY:rand(h*0.35,h*0.8),r:rand(h*0.1,h*0.2),phase:rand(0,Math.PI*2)})),
-    flags:[{x:w*0.12,phase:0},{x:w*0.88,phase:1.2}],
-  };
+// A quiet poppy field: poppies sway together in a passing breeze, a few petals
+// lift away, and a flag waves at each end.
+function makeUSFlag(fw, fh) {
+  const S = 6, c = document.createElement('canvas'); c.width = fw*S; c.height = fh*S;
+  const x = c.getContext('2d'); x.scale(S, S);
+  for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#c8202f'; x.fillRect(0, i*fh/13, fw, fh/13 + 0.2); }
+  const cw = fw*0.42, ch = fh*7/13;
+  x.fillStyle = '#23306b'; x.fillRect(0, 0, cw, ch);
+  x.fillStyle = '#fff';
+  for (let row = 0; row < 5; row++) for (let col = 0; col < (row % 2 ? 4 : 5); col++) {
+    x.beginPath(); x.arc(cw*(col + (row % 2 ? 1 : 0.5))/5, ch*(row + 0.5)/5, fh*0.028, 0, TAU); x.fill();
+  }
+  return c;
 }
-
-function drawMemorialDay(ctx, w, h, t, s) {
-  for (const p of s.poppies) drawPoppy(ctx, p.x, p.baseY+Math.sin(t*0.015+p.phase)*h*0.04, p.r);
-  for (const f of s.flags) drawFlag(ctx, f.x, h*0.94, h*0.65, h*0.5, t*0.04+f.phase);
+function wavingFlag(c, img, px, k, t, fw, fh, phase) {
+  const top = 4*k, x0 = px + 1.2*k;
+  c.strokeStyle = '#9aa0a8'; c.lineWidth = 2*k; c.lineCap = 'round'; c.beginPath(); c.moveTo(px, 48*k); c.lineTo(px, top - k); c.stroke();
+  c.fillStyle = '#e2b53e'; c.beginPath(); c.arc(px, top - k, 2*k, 0, TAU); c.fill();
+  const n = 40, sw = img.width/n;
+  for (let i = 0; i < n; i++) {
+    const u = i/n, wave = t*4.2 - u*7 + phase;
+    const dy = Math.sin(wave)*2.6*k*u + u*u*2*k;
+    c.drawImage(img, i*sw, 0, sw, img.height, x0 + u*fw, top + dy, fw/n + 0.6, fh);
+    const light = Math.cos(wave)*u;       // folds catch and lose the light
+    c.fillStyle = light > 0 ? `rgba(255,255,255,${light*0.28})` : `rgba(0,0,20,${-light*0.30})`;
+    c.fillRect(x0 + u*fw, top + dy, fw/n + 0.6, fh);
+  }
+}
+function poppy(c, x, y, r, lean, face) {
+  c.save(); c.translate(x, y); c.rotate(lean); c.scale(1, face);
+  const petal = (a, col) => { c.save(); c.rotate(a); const g = c.createRadialGradient(0, -r*0.2, r*0.1, 0, -r*0.5, r); g.addColorStop(0, '#8f0f12'); g.addColorStop(0.45, col); g.addColorStop(1, '#ff5a3c');
+    c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-r*1.15, -r*0.25, -r*0.85, -r*1.2, 0, -r*0.98); c.bezierCurveTo(r*0.85, -r*1.2, r*1.15, -r*0.25, 0, 0); c.fill(); c.restore(); };
+  petal(-Math.PI/2, '#d61f1f'); petal(Math.PI/2, '#d61f1f'); petal(Math.PI, '#c41a1d'); petal(0, '#e8302a');
+  c.fillStyle = '#17131a'; c.beginPath(); c.arc(0, 0, r*0.3, 0, TAU); c.fill();
+  c.fillStyle = '#5a5148'; for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(Math.cos(i/8*TAU)*r*0.34, Math.sin(i/8*TAU)*r*0.34, r*0.07, 0, TAU); c.fill(); }
+  c.restore();
+}
+function poppyScene(w, h) {
+  const k = h/48, fw = 46*k, fh = 25*k;
+  const flag = makeUSFlag(46, 25);
+  const poles = [w*0.035, w*0.935 - 8*k];
+  const tufts = grass(w, h, k, Math.round(w/4));
+  const flowers = [];
+  for (let x = 12*k; x < w - 8*k; x += rand(20,36)*k) {
+    const nearFlag = poles.some((p) => x > p - 4*k && x < p + fw + 6*k);
+    const edge = Math.min(x, w - x) < w*0.2;
+    flowers.push({ x, tall: (nearFlag ? rand(7,11) : edge ? rand(13,24) : rand(8,15))*k, r: (edge ? rand(4.6,6.4) : rand(3.4,4.8))*k, p: rand(0,TAU), face: rand(0.62,0.95), bud: Math.random() < 0.12 });
+  }
+  const petals = [];
+  return (c, dt, t) => {
+    tufts(c, t, 0);
+    for (const x of poles) wavingFlag(c, flag, x, k, t, fw, fh, x*0.01);
+    for (const f of flowers) {
+      // a breeze that travels across the field
+      const sway = (Math.sin(t*1.6 - f.x*0.012/k) * 2.6 + Math.sin(t*2.7 + f.p)*0.8)*k;
+      const tx = f.x + sway, ty = h - f.tall;
+      c.strokeStyle = '#4b7f34'; c.lineWidth = 1.1*k; c.lineCap = 'round'; c.beginPath(); c.moveTo(f.x, h); c.quadraticCurveTo(f.x - sway*0.3, h - f.tall*0.6, tx, ty); c.stroke();
+      if (f.bud) { c.fillStyle = '#5c8c3a'; c.beginPath(); c.ellipse(tx, ty, f.r*0.4, f.r*0.62, sway*0.09, 0, TAU); c.fill(); c.fillStyle = '#d61f1f'; c.beginPath(); c.ellipse(tx, ty - f.r*0.45, f.r*0.2, f.r*0.28, sway*0.09, 0, TAU); c.fill(); }
+      else poppy(c, tx, ty, f.r, sway*0.07/k, f.face);
+    }
+    tufts(c, t, 1);
+    if (petals.length < 7 && Math.random() < dt*0.9) { const f = flowers[Math.floor(rand(0,flowers.length))]; petals.push({ x: f.x, y: h - f.tall, vx: rand(10,22)*k, vy: rand(-9,-3)*k, rot: rand(0,TAU), age: 0, s: rand(1.8,2.8)*k }); }
+    for (let i = petals.length-1; i >= 0; i--) {
+      const q = petals[i]; q.age += dt; q.x += q.vx*dt; q.y += (q.vy + Math.sin(q.age*4)*7*k)*dt; q.rot += dt*3;
+      if (q.age > 4) { petals.splice(i,1); continue; }
+      c.globalAlpha = Math.min(1, (4 - q.age)/1.2); c.fillStyle = '#e0302a'; c.beginPath(); c.ellipse(q.x, q.y, q.s, q.s*0.65, q.rot, 0, TAU); c.fill(); c.globalAlpha = 1;
+    }
+  };
 }
 
 // ─── Father's Day ─────────────────────────────────────────────────────────────
@@ -1441,7 +1470,7 @@ const DRAW_MAP = {
   stpatricks:   timedScene(patMeadow),
   easter:       timedScene(easterScene),
   mothersday:   timedScene(gardenScene),
-  memorialday:  { init: initMemorialDay,  draw: drawMemorialDay },
+  memorialday:  timedScene(poppyScene),
   fathersday:   { init: initFathersDay,   draw: drawFathersDay },
   july4:        { init: initJuly4,        draw: drawJuly4 },
   thanksgiving: { init: initThanksgiving, draw: drawThanksgiving },
