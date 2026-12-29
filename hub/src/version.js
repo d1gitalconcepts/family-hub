@@ -1,6 +1,13 @@
-export const APP_VERSION = '1.24.9';
+export const APP_VERSION = '1.24.10';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.10',
+    date: 'December 2026',
+    notes: [
+      'New Fourth of July scene: red, white and blue rockets, bunting and sparklers',
+    ],
+  },
   {
     version: '1.24.9',
     date: 'December 2026',

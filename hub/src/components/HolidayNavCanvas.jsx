@@ -143,22 +143,6 @@ function turkey(ctx, cx, cy, r) {
   ctx.beginPath(); ctx.moveTo(cx+r*0.18,cy+r*0.62); ctx.lineTo(cx+r*0.18,cy+r); ctx.stroke();
 }
 
-function fireworkBurst(ctx, cx, cy, r, progress, hue) {
-  const alpha = Math.max(0, 1 - progress * 1.2);
-  const sparkLen = r * progress;
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    ctx.strokeStyle = `hsla(${hue},100%,65%,${alpha.toFixed(2)})`; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a)*sparkLen, cy+Math.sin(a)*sparkLen); ctx.stroke();
-    if (progress > 0.3) {
-      ctx.fillStyle = `hsla(${hue+30},100%,80%,${(alpha*0.6).toFixed(2)})`;
-      ctx.beginPath(); ctx.arc(cx+Math.cos(a)*sparkLen*0.7, cy+Math.sin(a)*sparkLen*0.7, 2, 0, Math.PI*2); ctx.fill();
-    }
-  }
-  ctx.fillStyle = `hsla(${hue},100%,90%,${(alpha*0.8).toFixed(2)})`;
-  ctx.beginPath(); ctx.arc(cx, cy, r*0.08*(1-progress), 0, Math.PI*2); ctx.fill();
-}
-
 // ─── Halloween ────────────────────────────────────────────────────────────────
 
 function initHalloween(w, h) {
@@ -638,27 +622,28 @@ function getBallProgress() {
 
 // Fireworks: a rocket climbs, flashes, and throws sparks that slow, fall and fade. Timed in seconds.
 const NY_HUES = [45, 210, 330, 140, 275, 15];
-function makeShow() { return { rockets: [], sparks: [], flashes: [], next: 0 }; }
+const NY_COLORS = NY_HUES.map((hue) => [hue, 95, 56]);
+function makeShow(colors = NY_COLORS) { return { colors, rockets: [], sparks: [], flashes: [], next: 0 }; }
 // `launch` false lets what's in the air finish without sending up more.
 function stepShow(ctx, s, w, h, dt, time, launch) {
   const k = h / 48;
   if (launch && time > s.next) {
     s.next = time + rand(0.45, 1.1);
-    s.rockets.push({ x: rand(w*0.08, w*0.92), y: h, ty: rand(h*0.22, h*0.55), v: rand(70, 100)*k, hue: NY_HUES[Math.floor(rand(0, NY_HUES.length))] });
+    s.rockets.push({ x: rand(w*0.08, w*0.92), y: h, ty: rand(h*0.22, h*0.55), v: rand(70, 100)*k, col: s.colors[Math.floor(rand(0, s.colors.length))] });
   }
   ctx.lineCap = 'round';
   for (const r of s.rockets) {
     r.y -= r.v * dt;
-    ctx.strokeStyle = `hsla(${r.hue},90%,60%,0.8)`; ctx.lineWidth = 1.2*Math.sqrt(k);
+    ctx.strokeStyle = `hsla(${r.col[0]},${r.col[1]}%,${r.col[2]}%,0.8)`; ctx.lineWidth = 1.2*Math.sqrt(k);
     ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x, r.y + 7*k); ctx.stroke();
     if (r.y <= r.ty) {
       r.done = true;
-      s.flashes.push({ x: r.x, y: r.y, age: 0, hue: r.hue });
-      const n = 54, hue2 = (r.hue + 40) % 360;
+      s.flashes.push({ x: r.x, y: r.y, age: 0, col: r.col });
+      const n = 54, col2 = s.colors[Math.floor(rand(0, s.colors.length))];
       for (let i = 0; i < n; i++) {
         const a = rand(0, Math.PI*2), inner = i % 3 === 0;
         const sp = (inner ? rand(14, 32) : rand(50, 66)) * k;
-        s.sparks.push({ x: r.x, y: r.y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, hue: inner ? hue2 : r.hue, age: 0,
+        s.sparks.push({ x: r.x, y: r.y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, col: inner ? col2 : r.col, age: 0,
           life: rand(0.9, 1.4), trail: [] });
       }
     }
@@ -667,7 +652,7 @@ function stepShow(ctx, s, w, h, dt, time, launch) {
   for (const f of s.flashes) {
     f.age += dt; const a = Math.max(0, 1 - f.age / 0.35), R = 22*k;
     const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
-    g.addColorStop(0, `hsla(${f.hue},100%,75%,${a*0.7})`); g.addColorStop(1, `hsla(${f.hue},100%,60%,0)`);
+    g.addColorStop(0, `hsla(${f.col[0]},${f.col[1]}%,75%,${a*0.7})`); g.addColorStop(1, `hsla(${f.col[0]},${f.col[1]}%,60%,0)`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI*2); ctx.fill();
   }
   s.flashes = s.flashes.filter(f => f.age < 0.35);
@@ -681,9 +666,9 @@ function stepShow(ctx, s, w, h, dt, time, launch) {
     if (left <= 0) continue;
     const twinkle = left < 0.35 ? (Math.random() < 0.5 ? 0.3 : 1) : 1;
     const a = Math.min(1, left*1.8) * twinkle;
-    ctx.strokeStyle = `hsla(${p.hue},95%,55%,${a*0.55})`; ctx.lineWidth = 1.1*Math.sqrt(k);
+    ctx.strokeStyle = `hsla(${p.col[0]},${p.col[1]}%,${p.col[2]}%,${a*0.55})`; ctx.lineWidth = 1.1*Math.sqrt(k);
     ctx.beginPath(); p.trail.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
-    ctx.fillStyle = `hsla(${p.hue},100%,60%,${a})`;
+    ctx.fillStyle = `hsla(${p.col[0]},${p.col[1]}%,${p.col[2]}%,${a})`;
     ctx.beginPath(); ctx.arc(p.x, p.y, 1.1*Math.sqrt(k), 0, Math.PI*2); ctx.fill();
   }
   s.sparks = s.sparks.filter(p => p.age < p.life);
@@ -1278,25 +1263,39 @@ function yardScene(w, h) {
 
 // ─── Fourth of July ───────────────────────────────────────────────────────────
 
-function initJuly4(w, h) {
-  return {
-    bursts: Array.from({length:5},(_,i)=>({
-      x:rand(w*0.1,w*0.9), y:rand(h*0.15,h*0.75),
-      startT:i*60, period:200+Math.floor(rand(0,80)), hue:[0,45,200,280,30][i],
-    })),
-    stars: Array.from({length:20},()=>({x:rand(0,w),y:rand(0,h),r:rand(1,2.5),alpha:rand(0.3,0.8),phase:rand(0,Math.PI*2)})),
-  };
+// Red, white and blue rockets (the New Year's show) under swags of bunting, with sparklers at the ends.
+const JULY_COLORS = [[355, 90, 52], [220, 90, 56], [215, 35, 68], [355, 90, 52], [220, 90, 56]];
+// bunting: swags of red, white and blue fans along the top
+function bunting(c, w, k, t) {
+  const span = 62*k;
+  for (let x = 0, i = 0; x < w; x += span, i++) {
+    const drop = 9*k + Math.sin(t*1.3 + i)*0.7*k;
+    [['#c8202f', 1], ['#ffffff', 0.66], ['#23428f', 0.34]].forEach(([col, f]) => {
+      c.fillStyle = col; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + span/2, drop*2*f, x + span, 0); c.closePath(); c.fill();
+    });
+    c.fillStyle = '#e2b53e'; c.beginPath(); c.arc(x, 1.5*k, 2*k, 0, TAU); c.fill();
+  }
 }
-
-function drawJuly4(ctx, w, h, t, s) {
-  for (const st of s.stars) {
-    ctx.fillStyle=`rgba(255,255,255,${(st.alpha*(0.6+0.4*Math.sin(t*0.03+st.phase))).toFixed(2)})`;
-    ctx.beginPath(); ctx.arc(st.x,st.y,st.r,0,Math.PI*2); ctx.fill();
+// a hand sparkler: a stick with a spitting, crackling tip
+function sparkler(c, x, base, k, lean) {
+  const tx = x + lean*k, ty = base - 26*k;
+  c.strokeStyle = '#8b8f96'; c.lineCap = 'round'; c.lineWidth = 1.3*k; c.beginPath(); c.moveTo(x, base); c.lineTo(tx, ty); c.stroke();
+  const g = c.createRadialGradient(tx, ty, 0, tx, ty, 13*k); g.addColorStop(0, 'rgba(255,205,70,0.85)'); g.addColorStop(1, 'rgba(255,170,30,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(tx, ty, 13*k, 0, TAU); c.fill();
+  for (let i = 0; i < 22; i++) {
+    const a = rand(0, TAU), r0 = rand(1,4)*k, r1 = r0 + rand(3,13)*k;
+    c.strokeStyle = ['#ff9d00','#ffc52e','#ff7a00'][i % 3]; c.lineWidth = 0.8*k;
+    c.beginPath(); c.moveTo(tx + Math.cos(a)*r0, ty + Math.sin(a)*r0); c.lineTo(tx + Math.cos(a)*r1, ty + Math.sin(a)*r1); c.stroke();
   }
-  for (const b of s.bursts) {
-    const phase=(t-b.startT+b.period*10)%b.period;
-    if (phase/b.period<0.7) fireworkBurst(ctx,b.x,b.y,h*0.72,(phase/b.period)/0.7,b.hue);
-  }
+  c.fillStyle = '#fff6c8'; c.beginPath(); c.arc(tx, ty, 2*k, 0, TAU); c.fill();
+}
+function julyBunting(w, h) {
+  const k = h/48, show = makeShow(JULY_COLORS);
+  return (c, dt, t) => {
+    stepShow(c, show, w, h, dt, t, true);
+    bunting(c, w, k, t);
+    for (const [fx, lean] of [[0.035, -7], [0.065, 8], [0.935, -8], [0.965, 7]]) sparkler(c, w*fx, h, k, lean);
+  };
 }
 
 // ─── Thanksgiving ─────────────────────────────────────────────────────────────
@@ -1496,7 +1495,7 @@ const DRAW_MAP = {
   mothersday:   timedScene(gardenScene),
   memorialday:  timedScene(poppyScene),
   fathersday:   timedScene(yardScene),
-  july4:        { init: initJuly4,        draw: drawJuly4 },
+  july4:        timedScene(julyBunting),
   thanksgiving: { init: initThanksgiving, draw: drawThanksgiving },
 };
 
